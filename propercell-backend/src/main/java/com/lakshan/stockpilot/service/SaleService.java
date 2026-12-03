@@ -1,0 +1,676 @@
+
+package com.lakshan.stockpilot.service;
+
+import com.lakshan.stockpilot.dto.sale.CreateSaleRequest;
+import com.lakshan.stockpilot.dto.saleitem.CreateSaleItemRequest;
+import com.lakshan.stockpilot.dto.sale.SaleResponse;
+import com.lakshan.stockpilot.dto.saleitem.SaleItemResponse;
+import com.lakshan.stockpilot.dto.stockmovement.CreateStockMovementRequest;
+import com.lakshan.stockpilot.entity.*;
+import com.lakshan.stockpilot.exception.ResourceNotFoundException;
+import com.lakshan.stockpilot.repository.*;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import com.lakshan.stockpilot.dto.sale.SaleInventoryProductResponse;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+@Service
+public class SaleService {
+
+    private final SaleRepository saleRepository;
+    private final SaleItemRepository saleItemRepository;
+    private final SaleItemBatchAllocationRepository saleItemBatchAllocationRepository;
+    private final StockMovementBatchAllocationRepository stockMovementBatchAllocationRepository;
+    private final ProductRepository productRepository;
+    private final WarehouseRepository warehouseRepository;
+    private final UserRepository userRepository;
+    private final StockMovementService stockMovementService;
+    private final StockBatchRepository stockBatchRepository;
+
+    public SaleService(
+            SaleRepository saleRepository,
+            SaleItemRepository saleItemRepository,
+            SaleItemBatchAllocationRepository saleItemBatchAllocationRepository,
+            StockMovementBatchAllocationRepository stockMovementBatchAllocationRepository,
+            ProductRepository productRepository,
+            WarehouseRepository warehouseRepository,
+            UserRepository userRepository,
+            StockMovementService stockMovementService,
+            StockBatchRepository stockBatchRepository
+    ) {
+        this.saleRepository = saleRepository;
+        this.saleItemRepository = saleItemRepository;
+        this.saleItemBatchAllocationRepository = saleItemBatchAllocationRepository;
+        this.stockMovementBatchAllocationRepository = stockMovementBatchAllocationRepository;
+        this.productRepository = productRepository;
+        this.warehouseRepository = warehouseRepository;
+        this.userRepository = userRepository;
+        this.stockMovementService = stockMovementService;
+        this.stockBatchRepository = stockBatchRepository;
+    }
+
+    // =========================================================
+    // CREATE SALE
+    // =========================================================
+
+    @Transactional
+    public SaleResponse createSale(CreateSaleRequest request) {
+
+        User user = getAuthenticatedUser();
+
+        if (!user.isActive()) {
+            throw new IllegalArgumentException("User account is inactive");
+        }
+
+        if (user.getRole() == null || !user.getRole().isActive()) {
+            throw new IllegalArgumentException("User role is inactive");
+        }
+
+        String roleName = user.getRole().getName();
+
+        if (!"ADMIN".equals(roleName) &&
+                !"BRANCH_MANAGER".equals(roleName)) {
+            throw new IllegalArgumentException(
+                    "You do not have permission to create sales");
+        }
+
+        // Validate warehouse.
+        Warehouse warehouse = warehouseRepository.findById(
+                request.getWarehouseId()
+        ).orElseThrow(() ->
+                new ResourceNotFoundException("Warehouse not found"));
+
+        if (!warehouse.isActive()) {
+            throw new IllegalArgumentException("Warehouse is inactive");
+        }
+
+        // Branch managers can only sell from their assigned warehouse.
+        if ("BRANCH_MANAGER".equals(roleName)) {
+
+            if (user.getWarehouse() == null ||
+                    !user.getWarehouse().getId().equals(warehouse.getId())) {
+                throw new IllegalArgumentException(
+                        "You can only create sales for your assigned warehouse");
+            }
+        }
+
+        // Validate sale date.
+        LocalDateTime saleDate = request.getSaleDate() != null
+                ? request.getSaleDate()
+                : LocalDateTime.now();
+
+        if (saleDate.isAfter(LocalDateTime.now())) {
+            throw new IllegalArgumentException(
+                    "Sale date cannot be in the future");
+        }
+
+        BigDecimal discount = request.getDiscount() != null
+                ? request.getDiscount()
+                : BigDecimal.ZERO;
+
+        if (discount.signum() < 0) {
+            throw new IllegalArgumentException(
+                    "Discount cannot be negative");
+        }
+
+        // Prevent duplicate product entries in one sale.
+        Set<Long> productIds = new HashSet<>();
+
+        for (CreateSaleItemRequest item : request.getItems()) {
+            if (!productIds.add(item.getProductId())) {
+                throw new IllegalArgumentException(
+                        "A product can only appear once in a sale");
+            }
+        }
+
+        // Create the sale header.
+        Sale sale = new Sale();
+
+        String invoiceNumber = generateInvoiceNumber();
+
+        sale.setInvoiceNumber(invoiceNumber);
+        sale.setCustomerName(request.getCustomerName());
+        sale.setCustomerPhone(request.getCustomerPhone());
+        sale.setCustomerEmail(request.getCustomerEmail());
+        sale.setWarehouse(warehouse);
+        sale.setCreatedBy(user);
+        sale.setSaleDate(saleDate);
+        sale.setDiscount(discount);
+        sale.setPaymentMethod(request.getPaymentMethod());
+        sale.setAmountPaid(BigDecimal.ZERO);
+        sale.setNotes(request.getNotes());
+        sale.setSubtotal(BigDecimal.ZERO);
+        sale.setGrandTotal(BigDecimal.ZERO);
+        sale.setPaymentStatus(PaymentStatus.UNPAID);
+        sale.setCreatedAt(LocalDateTime.now());
+
+        sale = saleRepository.save(sale);
+
+        BigDecimal subtotal = BigDecimal.ZERO;
+
+        // Process each requested product.
+        for (CreateSaleItemRequest itemRequest : request.getItems()) {
+
+            Product product = productRepository.findByIdForUpdate(
+                    itemRequest.getProductId()
+            ).orElseThrow(() ->
+                    new ResourceNotFoundException("Product not found"));
+
+            if (!product.isActive()) {
+                throw new IllegalArgumentException(
+                        "Product is inactive: " + product.getName());
+            }
+
+            if (itemRequest.getQuantity() == null ||
+                    itemRequest.getQuantity() <= 0) {
+                throw new IllegalArgumentException(
+                        "Product quantity must be positive");
+            }
+
+            BigDecimal manualPrice = itemRequest.getUnitSellingPrice();
+
+            if (manualPrice != null && manualPrice.signum() <= 0) {
+                throw new IllegalArgumentException(
+                        "Selling price must be greater than zero");
+            }
+
+            // Existing service handles FIFO and stock deduction.
+            CreateStockMovementRequest movementRequest =
+                    new CreateStockMovementRequest();
+
+            movementRequest.setProductId(product.getId());
+            movementRequest.setSourceWarehouseId(warehouse.getId());
+            movementRequest.setMovementType(MovementType.OUT);
+            movementRequest.setQuantity(itemRequest.getQuantity());
+            movementRequest.setNote("Sale invoice: " + invoiceNumber);
+
+            StockMovement movement =
+                    stockMovementService.createMovement(movementRequest);
+
+            // Retrieve the exact FIFO allocations created by the movement.
+            List<StockMovementBatchAllocation> batchAllocations =
+                    stockMovementBatchAllocationRepository
+                            .findByStockMovement_Id(movement.getId());
+
+            if (batchAllocations.isEmpty()) {
+                throw new IllegalStateException(
+                        "FIFO allocations were not created for product: "
+                                + product.getName());
+            }
+
+            int allocatedQuantity = batchAllocations.stream()
+                    .mapToInt(StockMovementBatchAllocation::getQuantity)
+                    .sum();
+
+            if (allocatedQuantity != itemRequest.getQuantity()) {
+                throw new IllegalStateException(
+                        "FIFO allocation quantity does not match sale quantity");
+            }
+
+            if (manualPrice != null) {
+
+                // Consolidated invoice line with manually overridden price.
+                SaleItem saleItem = createSaleItem(
+                        sale,
+                        product,
+                        itemRequest.getQuantity(),
+                        manualPrice,
+                        null,
+                        true
+                );
+
+                BigDecimal lineTotal = manualPrice.multiply(
+                        BigDecimal.valueOf(itemRequest.getQuantity())
+                );
+
+                saleItem.setLineTotal(lineTotal);
+                saleItem = saleItemRepository.save(saleItem);
+
+                subtotal = subtotal.add(lineTotal);
+
+                // Keep each original FIFO batch allocation separately.
+                for (StockMovementBatchAllocation allocation : batchAllocations) {
+
+                    createSaleBatchAllocation(
+                            saleItem,
+                            allocation,
+                            manualPrice
+                    );
+                }
+
+            } else {
+
+                // Default: one invoice line for each FIFO batch price.
+                for (StockMovementBatchAllocation allocation : batchAllocations) {
+
+                    BigDecimal originalSellingPrice =
+                            allocation.getSellingPrice();
+
+                    if (originalSellingPrice == null ||
+                            originalSellingPrice.signum() <= 0) {
+                        throw new IllegalStateException(
+                                "Invalid selling price in FIFO batch");
+                    }
+
+                    int quantity = allocation.getQuantity();
+
+                    BigDecimal lineTotal = originalSellingPrice.multiply(
+                            BigDecimal.valueOf(quantity)
+                    );
+
+                    SaleItem saleItem = createSaleItem(
+                            sale,
+                            product,
+                            quantity,
+                            originalSellingPrice,
+                            originalSellingPrice,
+                            false
+                    );
+
+                    saleItem.setLineTotal(lineTotal);
+                    saleItem = saleItemRepository.save(saleItem);
+
+                    createSaleBatchAllocation(
+                            saleItem,
+                            allocation,
+                            originalSellingPrice
+                    );
+
+                    subtotal = subtotal.add(lineTotal);
+                }
+            }
+        }
+
+        // Calculate final amounts.
+        if (discount.compareTo(subtotal) > 0) {
+            throw new IllegalArgumentException(
+                    "Discount cannot exceed subtotal");
+        }
+
+        BigDecimal grandTotal = subtotal.subtract(discount);
+
+        BigDecimal amountPaid = request.getAmountPaid() != null
+                ? request.getAmountPaid()
+                : BigDecimal.ZERO;
+
+        if (amountPaid.signum() < 0) {
+            throw new IllegalArgumentException(
+                    "Amount paid cannot be negative");
+        }
+
+        if (amountPaid.compareTo(grandTotal) > 0) {
+            throw new IllegalArgumentException(
+                    "Amount paid cannot exceed grand total");
+        }
+
+        PaymentStatus paymentStatus;
+
+        if (amountPaid.compareTo(grandTotal) >= 0) {
+            paymentStatus = PaymentStatus.PAID;
+        } else if (amountPaid.signum() > 0) {
+            paymentStatus = PaymentStatus.PARTIALLY_PAID;
+        } else {
+            paymentStatus = PaymentStatus.UNPAID;
+        }
+
+        sale.setSubtotal(subtotal);
+        sale.setDiscount(discount);
+        sale.setGrandTotal(grandTotal);
+        sale.setAmountPaid(amountPaid);
+        sale.setPaymentStatus(paymentStatus);
+
+        Sale savedSale = saleRepository.save(sale);
+
+        return mapToSaleResponse(savedSale);
+    }
+
+    // =========================================================
+    // GET SALES HISTORY
+    // =========================================================
+
+    @Transactional(readOnly = true)
+    public Page<SaleResponse> getSales(
+            int page,
+            int size,
+            String sortBy,
+            String direction,
+            String search,
+            Long warehouseId,
+            PaymentMethod paymentMethod,
+            PaymentStatus paymentStatus
+    ) {
+
+        User user = getAuthenticatedUser();
+        String roleName = getAuthorizedSalesRole(user);
+
+        if (page < 0) {
+            throw new IllegalArgumentException(
+                    "Page number cannot be negative");
+        }
+
+        if (size < 1 || size > 100) {
+            throw new IllegalArgumentException(
+                    "Page size must be between 1 and 100");
+        }
+
+        // Only allow known sortable fields.
+        List<String> allowedSortFields = List.of(
+                "id",
+                "invoiceNumber",
+                "saleDate",
+                "grandTotal",
+                "createdAt"
+        );
+
+        if (!allowedSortFields.contains(sortBy)) {
+            throw new IllegalArgumentException(
+                    "Invalid sort field: " + sortBy);
+        }
+
+        Sort.Direction sortDirection;
+
+        try {
+            sortDirection = Sort.Direction.fromString(direction);
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException(
+                    "Invalid sort direction: " + direction);
+        }
+
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(sortDirection, sortBy)
+        );
+
+        // Branch managers are always restricted to their assigned warehouse.
+        if ("BRANCH_MANAGER".equals(roleName)) {
+
+            if (user.getWarehouse() == null ||
+                    user.getWarehouse().getId() == null) {
+                throw new IllegalArgumentException(
+                        "No warehouse is assigned to this branch manager");
+            }
+
+            warehouseId = user.getWarehouse().getId();
+        }
+
+        Page<Sale> salesPage = saleRepository.searchSales(
+                search,
+                warehouseId,
+                paymentMethod,
+                paymentStatus,
+                pageable
+        );
+
+        return salesPage.map(this::mapToSaleResponse);
+    }
+
+    // =========================================================
+    // GET SALE BY ID
+    // =========================================================
+
+    @Transactional(readOnly = true)
+    public SaleResponse getSaleById(Long id) {
+
+        User user = getAuthenticatedUser();
+        String roleName = getAuthorizedSalesRole(user);
+
+        Sale sale;
+
+        if ("ADMIN".equals(roleName)) {
+
+            sale = saleRepository.findById(id)
+                    .orElseThrow(() ->
+                            new ResourceNotFoundException("Sale not found"));
+
+        } else {
+
+            if (user.getWarehouse() == null ||
+                    user.getWarehouse().getId() == null) {
+                throw new IllegalArgumentException(
+                        "No warehouse is assigned to this branch manager");
+            }
+
+            sale = saleRepository.findByIdAndWarehouse_Id(
+                    id,
+                    user.getWarehouse().getId()
+            ).orElseThrow(() ->
+                    new ResourceNotFoundException("Sale not found"));
+        }
+
+        return mapToSaleResponse(sale);
+    }
+
+
+    // =========================================================
+// GET INVENTORY FOR NEW SALE
+// =========================================================
+
+    @Transactional(readOnly = true)
+    public List<SaleInventoryProductResponse> getSaleInventory(Long warehouseId) {
+
+        User user = getAuthenticatedUser();
+        String roleName = getAuthorizedSalesRole(user);
+
+        Warehouse warehouse = warehouseRepository.findById(warehouseId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Warehouse not found"));
+
+        if (!warehouse.isActive()) {
+            throw new IllegalArgumentException("Warehouse is inactive");
+        }
+
+        // Branch managers can only access their assigned warehouse.
+        if ("BRANCH_MANAGER".equals(roleName)) {
+
+            if (user.getWarehouse() == null ||
+                    user.getWarehouse().getId() == null ||
+                    !user.getWarehouse().getId().equals(warehouseId)) {
+
+                throw new IllegalArgumentException(
+                        "You can only access inventory in your assigned warehouse");
+            }
+        }
+
+        List<StockBatch> batches =
+                stockBatchRepository.findAvailableBatchesByWarehouseId(warehouseId);
+
+        // Group batches by product while preserving FIFO order.
+        Map<Long, List<StockBatch>> groupedBatches = new LinkedHashMap<>();
+
+        for (StockBatch batch : batches) {
+            Long productId = batch.getProduct().getId();
+
+            groupedBatches
+                    .computeIfAbsent(productId, key -> new ArrayList<>())
+                    .add(batch);
+        }
+
+        List<SaleInventoryProductResponse> response = new ArrayList<>();
+
+        for (List<StockBatch> productBatches : groupedBatches.values()) {
+
+            StockBatch firstBatch = productBatches.get(0);
+            Product product = firstBatch.getProduct();
+
+            int totalAvailableQuantity = 0;
+
+            List<SaleInventoryProductResponse.Batch> batchResponses =
+                    new ArrayList<>();
+
+            for (StockBatch batch : productBatches) {
+
+                totalAvailableQuantity += batch.getRemainingQuantity();
+
+                batchResponses.add(
+                        new SaleInventoryProductResponse.Batch(
+                                batch.getId(),
+                                batch.getRemainingQuantity(),
+                                batch.getSellingPrice(),
+                                batch.getReceivedAt()
+                        )
+                );
+            }
+
+            response.add(
+                    new SaleInventoryProductResponse(
+                            product.getId(),
+                            product.getName(),
+                            product.getSku(),
+                            product.getUnit(),
+                            totalAvailableQuantity,
+                            batchResponses
+                    )
+            );
+        }
+
+        return response;
+    }
+
+    // =========================================================
+    // HELPER METHODS
+    // =========================================================
+
+    private User getAuthenticatedUser() {
+
+        Authentication authentication =
+                SecurityContextHolder.getContext().getAuthentication();
+
+        if (authentication == null ||
+                !authentication.isAuthenticated() ||
+                "anonymousUser".equals(authentication.getPrincipal())) {
+            throw new IllegalArgumentException("Authentication required");
+        }
+
+        return userRepository.findByEmail(authentication.getName())
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("User not found"));
+    }
+
+    private String getAuthorizedSalesRole(User user) {
+
+        if (!user.isActive()) {
+            throw new IllegalArgumentException("User account is inactive");
+        }
+
+        if (user.getRole() == null || !user.getRole().isActive()) {
+            throw new IllegalArgumentException("User role is inactive");
+        }
+
+        String roleName = user.getRole().getName();
+
+        if (!"ADMIN".equals(roleName) &&
+                !"BRANCH_MANAGER".equals(roleName)) {
+            throw new IllegalArgumentException(
+                    "You do not have permission to access sales");
+        }
+
+        return roleName;
+    }
+
+    private SaleItem createSaleItem(
+            Sale sale,
+            Product product,
+            Integer quantity,
+            BigDecimal sellingPrice,
+            BigDecimal suggestedPrice,
+            boolean priceOverridden
+    ) {
+        SaleItem saleItem = new SaleItem();
+
+        saleItem.setSale(sale);
+        saleItem.setProduct(product);
+        saleItem.setProductName(product.getName());
+        saleItem.setQuantity(quantity);
+        saleItem.setUnitSellingPrice(sellingPrice);
+        saleItem.setSuggestedUnitSellingPrice(suggestedPrice);
+        saleItem.setPriceOverridden(priceOverridden);
+
+        return saleItem;
+    }
+
+    private void createSaleBatchAllocation(
+            SaleItem saleItem,
+            StockMovementBatchAllocation movementAllocation,
+            BigDecimal actualSellingPrice
+    ) {
+        SaleItemBatchAllocation allocation =
+                new SaleItemBatchAllocation();
+
+        allocation.setSaleItem(saleItem);
+        allocation.setStockBatch(movementAllocation.getStockBatch());
+        allocation.setQuantity(movementAllocation.getQuantity());
+        allocation.setBuyingPrice(movementAllocation.getBuyingPrice());
+        allocation.setOriginalSellingPrice(
+                movementAllocation.getSellingPrice());
+        allocation.setActualSellingPrice(actualSellingPrice);
+
+        saleItemBatchAllocationRepository.save(allocation);
+    }
+
+    private String generateInvoiceNumber() {
+        return "INV-" + UUID.randomUUID()
+                .toString()
+                .substring(0, 8)
+                .toUpperCase();
+    }
+
+    private SaleResponse mapToSaleResponse(Sale sale) {
+
+        List<SaleItemResponse> itemResponses = saleItemRepository
+                .findBySaleId(sale.getId())
+                .stream()
+                .map(item -> new SaleItemResponse(
+                        item.getId(),
+                        item.getProduct().getId(),
+                        item.getProductName(),
+                        item.getQuantity(),
+                        item.getUnitSellingPrice(),
+                        item.getSuggestedUnitSellingPrice(),
+                        item.getLineTotal(),
+                        item.isPriceOverridden()
+                ))
+                .toList();
+
+        return new SaleResponse(
+                sale.getId(),
+                sale.getInvoiceNumber(),
+                sale.getCustomerName(),
+                sale.getCustomerPhone(),
+                sale.getCustomerEmail(),
+                sale.getWarehouse().getId(),
+                sale.getWarehouse().getName(),
+                sale.getCreatedBy().getId(),
+                sale.getCreatedBy().getFirstName() + " "
+                        + sale.getCreatedBy().getLastName(),
+                sale.getSaleDate(),
+                sale.getCreatedAt(),
+                sale.getSubtotal(),
+                sale.getDiscount(),
+                sale.getGrandTotal(),
+                sale.getPaymentMethod(),
+                sale.getPaymentStatus(),
+                sale.getAmountPaid(),
+                sale.getBalance(),
+                sale.getNotes(),
+                itemResponses
+        );
+    }
+}

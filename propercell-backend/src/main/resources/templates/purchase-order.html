@@ -1,0 +1,359 @@
+
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <title>StockPilot Purchase Order</title>
+
+    <style>
+        @page {
+            size: A4;
+            margin: 18mm;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: "Helvetica", "Arial", sans-serif;
+            color: #263445;
+            font-size: 10px;
+            line-height: 1.5;
+        }
+
+        .header {
+            width: 100%;
+            margin-bottom: 35px;
+        }
+
+        .header td {
+            vertical-align: top;
+        }
+
+        .brand {
+            font-size: 25px;
+            font-weight: bold;
+            color: #228be6;
+            letter-spacing: -0.5px;
+        }
+
+        .document-number {
+            text-align: right;
+            font-size: 11px;
+            color: #64748b;
+        }
+
+        .document-number strong {
+            color: #263445;
+            font-size: 13px;
+        }
+
+        .document-title {
+            font-size: 34px;
+            font-weight: bold;
+            letter-spacing: 1px;
+            margin: 0;
+            color: #172b4d;
+        }
+
+        .document-date {
+            color: #64748b;
+            margin-top: 3px;
+        }
+
+        .details {
+            width: 100%;
+            margin-top: 35px;
+            margin-bottom: 30px;
+        }
+
+        .details td {
+            width: 50%;
+            vertical-align: top;
+        }
+
+        .section-label {
+            font-size: 10px;
+            font-weight: bold;
+            color: #228be6;
+            text-transform: uppercase;
+            margin-bottom: 9px;
+            letter-spacing: 0.6px;
+        }
+
+        .person-name {
+            font-size: 12px;
+            font-weight: bold;
+            color: #263445;
+            margin-bottom: 4px;
+        }
+
+        .muted {
+            color: #64748b;
+        }
+
+        .status {
+            display: inline-block;
+            margin-top: 12px;
+            padding: 5px 10px;
+            background-color: #e7f5ff;
+            color: #1971c2;
+            font-weight: bold;
+            font-size: 9px;
+        }
+
+        .items {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        .items th {
+            background-color: #f1f5f9;
+            color: #475569;
+            font-weight: bold;
+            text-align: left;
+            padding: 10px 8px;
+            border-bottom: 1px solid #dbe3ec;
+        }
+
+        .items td {
+            padding: 10px 8px;
+            border-bottom: 1px solid #e9eef4;
+            vertical-align: top;
+        }
+
+        .right {
+            text-align: right;
+        }
+
+        .allocation {
+            font-size: 9px;
+            color: #64748b;
+            padding-top: 5px;
+        }
+
+        .allocation-title {
+            font-weight: bold;
+            color: #475569;
+        }
+
+        .totals {
+            width: 100%;
+            margin-top: 20px;
+        }
+
+        .totals td {
+            padding: 7px 8px;
+        }
+
+        .totals .label {
+            text-align: right;
+            color: #64748b;
+        }
+
+        .totals .value {
+            width: 140px;
+            text-align: right;
+            font-weight: bold;
+        }
+
+        .grand-total td {
+            border-top: 2px solid #228be6;
+            padding-top: 12px;
+            font-size: 14px;
+            font-weight: bold;
+            color: #172b4d;
+        }
+
+        .approval {
+            margin-top: 35px;
+            padding: 14px;
+            background-color: #f8fafc;
+        }
+
+        .approval table {
+            width: 100%;
+        }
+
+        .approval td {
+            padding: 4px 0;
+        }
+
+        .footer {
+            margin-top: 45px;
+            padding-top: 15px;
+            border-top: 1px solid #e2e8f0;
+            text-align: center;
+            color: #94a3b8;
+            font-size: 9px;
+        }
+    </style>
+</head>
+
+<body>
+
+<table class="header">
+    <tr>
+        <td>
+            <div class="brand">StockPilot</div>
+        </td>
+        <td class="document-number">
+            PURCHASE ORDER NO.<br/>
+            <strong th:text="${po.poNumber}">PO-2026-00001</strong>
+        </td>
+    </tr>
+</table>
+
+<h1 class="document-title">PURCHASE ORDER</h1>
+
+<div class="document-date">
+    Order date:
+    <span th:text="${poDate}">02 Dec 2026</span>
+</div>
+
+<div class="status" th:text="${po.status}">APPROVED</div>
+
+<table class="details">
+    <tr>
+        <td>
+            <div class="section-label">Supplier</div>
+
+            <div class="person-name" th:text="${supplier.name}">
+                Supplier Name
+            </div>
+
+            <div class="muted"
+                 th:if="${supplier.contactPerson != null}"
+                 th:text="${supplier.contactPerson}">
+                Contact Person
+            </div>
+
+            <div class="muted"
+                 th:if="${supplier.address != null}"
+                 th:text="${supplier.address}">
+                Supplier Address
+            </div>
+
+            <div class="muted"
+                 th:if="${supplier.phone != null}"
+                 th:text="${supplier.phone}">
+                Supplier Phone
+            </div>
+
+            <div class="muted" th:text="${supplier.email}">
+                Supplier Email
+            </div>
+        </td>
+
+        <td>
+            <div class="section-label">Order information</div>
+
+            <div>
+                <strong>PO Number:</strong>
+                <span th:text="${po.poNumber}">PO-2026-00001</span>
+            </div>
+
+            <div>
+                <strong>Created by:</strong>
+                <span th:text="${po.createdByName}">Purchasing Officer</span>
+            </div>
+
+            <div th:if="${po.approvedByName != null}">
+                <strong>Approved by:</strong>
+                <span th:text="${po.approvedByName}">Purchasing Manager</span>
+            </div>
+
+            <div th:if="${approvalDate != null}">
+                <strong>Approval date:</strong>
+                <span th:text="${approvalDate}">02 Dec 2026</span>
+            </div>
+        </td>
+    </tr>
+</table>
+
+<div class="section-label">Order items</div>
+
+<table class="items">
+    <thead>
+    <tr>
+        <th style="width: 35%">Product</th>
+        <th class="right">Quantity</th>
+        <th class="right">Unit price (LKR)</th>
+        <th class="right">Amount (LKR)</th>
+    </tr>
+    </thead>
+
+    <tbody>
+    <th:block th:each="item : ${po.items}">
+        <tr>
+            <td>
+                <strong th:text="${item.productName}">Product Name</strong>
+                <div class="muted"
+                     th:if="${item.productSku != null}"
+                     th:text="${item.productSku}">
+                    SKU
+                </div>
+
+                <div class="allocation">
+                    <div class="allocation-title">Delivery destinations</div>
+
+                    <div th:each="allocation : ${item.allocations}">
+                        <span th:text="${allocation.warehouseName}">
+                            Warehouse
+                        </span>
+                        -
+                        <span th:text="${allocation.allocatedQuantity}">
+                            5
+                        </span>
+                        units
+                    </div>
+                </div>
+            </td>
+
+            <td class="right"
+                th:text="${item.orderedQuantity}">
+                5
+            </td>
+
+            <td class="right"
+                th:text="${#numbers.formatDecimal(item.unitBuyingPrice, 1, 2)}">
+                0.00
+            </td>
+
+            <td class="right"
+                th:text="${#numbers.formatDecimal(item.totalAmount, 1, 2)}">
+                0.00
+            </td>
+        </tr>
+    </th:block>
+    </tbody>
+</table>
+
+<table class="totals">
+    <tr class="grand-total">
+        <td class="label">Grand Total (LKR)</td>
+        <td class="value"
+            th:text="${#numbers.formatDecimal(po.totalAmount, 1, 2)}">
+            0.00
+        </td>
+    </tr>
+</table>
+
+<div class="approval">
+    <div class="section-label">Authorisation</div>
+
+    This purchase order has been approved by StockPilot
+    and is authorised for supply according to the items,
+    quantities, prices and delivery destinations listed above.
+</div>
+
+<div class="footer">
+    Thank you for your cooperation.
+    <br/>
+    Generated by StockPilot
+</div>
+
+</body>
+</html>

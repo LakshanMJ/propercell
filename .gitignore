@@ -1,0 +1,32 @@
+# Node
+node_modules/
+dist/
+build/
+.npm/
+
+# Java / Maven
+target/
+*.class
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+application-local.properties
+application-local.yml
+
+# Logs
+*.log
+logs/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Backend configuration containing credentials
+propercell-backend/src/main/resources/application.properties
