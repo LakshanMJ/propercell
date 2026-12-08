@@ -62,6 +62,13 @@ public class PurchaseOrderPdfService {
                 )
         );
 
+        context.setVariable(
+                "logoPath",
+                getClass()
+                        .getResource("/static/images/logo_black.png")
+                        .toExternalForm()
+        );
+
         String html = templateEngine.process("purchase-order", context);
 
         try (ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {

@@ -11,6 +11,7 @@ public class LoginResponse {
     private String fullName;
     private String email;
     private String role;
+    private Long warehouseId;
 
     public LoginResponse(
             String token,
@@ -18,7 +19,8 @@ public class LoginResponse {
             String firstName,
             String lastName,
             String email,
-            String role
+            String role,
+            Long warehouseId
     ) {
         this.token = token;
         this.tokenType = "Bearer";
@@ -28,6 +30,7 @@ public class LoginResponse {
         this.fullName = (firstName + " " + lastName).trim();
         this.email = email;
         this.role = role;
+        this.warehouseId = warehouseId;
     }
 
     public String getToken() {
@@ -60,5 +63,9 @@ public class LoginResponse {
 
     public String getRole() {
         return role;
+    }
+
+    public Long getWarehouseId() {
+        return warehouseId;
     }
 }

@@ -23,6 +23,13 @@ public interface GoodsReceivedNoteItemRepository
     );
 
     @Query("""
+    SELECT COALESCE(SUM(item.receivedQuantity - item.acceptedQuantity), 0)
+    FROM GoodsReceivedNoteItem item
+    WHERE item.deliveryNoteItem.purchaseOrderAllocation.id = :allocationId
+    """)
+    Long getTotalRejectedQuantityByAllocationId(@Param("allocationId") Long allocationId);
+
+    @Query("""
         SELECT COALESCE(SUM(item.acceptedQuantity), 0)
         FROM GoodsReceivedNoteItem item
         WHERE item.deliveryNoteItem.purchaseOrderAllocation.purchaseOrderItem.purchaseOrder.id = :purchaseOrderId

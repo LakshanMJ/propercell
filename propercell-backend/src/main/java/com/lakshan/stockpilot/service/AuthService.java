@@ -45,7 +45,10 @@ public class AuthService {
                 user.getFirstName(),
                 user.getLastName(),
                 user.getEmail(),
-                user.getRole().getName()
+                user.getRole().getName(),
+                user.getWarehouse() != null
+                        ? user.getWarehouse().getId()
+                        : null
         );
     }
 }

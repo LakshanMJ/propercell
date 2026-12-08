@@ -148,7 +148,7 @@ public class SecurityConfig {
                         ).hasRole("ADMIN")
 
                         .requestMatchers("/api/purchase-requisitions")
-                        .hasAnyRole("BRANCH_MANAGER", "ADMIN")
+                        .hasAnyRole("BRANCH_MANAGER","PURCHASING_MANAGER","ADMIN")
 
                         .requestMatchers(HttpMethod.POST, "/api/sales")
                         .hasAnyRole("ADMIN", "BRANCH_MANAGER")

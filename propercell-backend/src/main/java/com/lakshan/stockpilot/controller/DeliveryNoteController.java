@@ -3,6 +3,7 @@ package com.lakshan.stockpilot.controller;
 import com.lakshan.stockpilot.config.ApiRoutes;
 import com.lakshan.stockpilot.dto.deliverynote.CreateDeliveryNoteRequest;
 import com.lakshan.stockpilot.dto.deliverynote.DeliveryNoteResponse;
+import com.lakshan.stockpilot.dto.deliverynote.PendingDeliveryLineResponse;
 import com.lakshan.stockpilot.service.DeliveryNoteService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -38,5 +39,16 @@ public class DeliveryNoteController {
             @PathVariable Long id
     ) {
         return deliveryNoteService.getDeliveryNoteById(id);
+    }
+
+    @GetMapping("/pending/{purchaseOrderId}/{warehouseId}")
+    public List<PendingDeliveryLineResponse> getPendingDeliveryLines(
+            @PathVariable Long purchaseOrderId,
+            @PathVariable Long warehouseId
+    ) {
+        return deliveryNoteService.getPendingDeliveryLines(
+                purchaseOrderId,
+                warehouseId
+        );
     }
 }

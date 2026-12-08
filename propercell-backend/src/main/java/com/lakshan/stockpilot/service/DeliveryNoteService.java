@@ -127,6 +127,97 @@ public class DeliveryNoteService {
         );
     }
 
+    @Transactional(readOnly = true)
+    public List<PendingDeliveryLineResponse> getPendingDeliveryLines(
+            Long purchaseOrderId,
+            Long warehouseId
+    ) {
+        User currentUser = currentUserService.getCurrentUser();
+        validateActiveUser(currentUser);
+
+        String roleName = currentUser.getRole().getName();
+
+        if (!"ADMIN".equals(roleName)
+                && !"BRANCH_MANAGER".equals(roleName)
+                && !"WAREHOUSE_STAFF".equals(roleName)) {
+            throw new IllegalArgumentException(
+                    "You do not have permission to view pending delivery lines"
+            );
+        }
+
+        if (!"ADMIN".equals(roleName)) {
+            if (currentUser.getWarehouse() == null
+                    || !currentUser.getWarehouse().getId().equals(warehouseId)) {
+                throw new IllegalArgumentException(
+                        "You do not have permission to access this warehouse"
+                );
+            }
+        }
+
+        PurchaseOrder purchaseOrder = purchaseOrderRepository.findById(purchaseOrderId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Purchase order not found")
+                );
+
+        if (purchaseOrder.getStatus() != PurchaseOrderStatus.APPROVED
+                && purchaseOrder.getStatus() != PurchaseOrderStatus.PARTIALLY_RECEIVED) {
+            throw new IllegalArgumentException(
+                    "Pending delivery lines are only available for approved or partially received purchase orders"
+            );
+        }
+
+        List<PurchaseOrderAllocation> allocations =
+                purchaseOrderAllocationRepository
+                        .findByPurchaseOrderItemPurchaseOrderId(purchaseOrderId);
+
+        return allocations.stream()
+                .filter(allocation ->
+                        allocation.getWarehouse().getId().equals(warehouseId)
+                )
+                .map(allocation -> {
+                    Long totalShipped =
+                            deliveryNoteItemRepository
+                                    .getTotalShippedQuantityByAllocationId(
+                                            allocation.getId()
+                                    );
+
+                    Long totalRejected =
+                            goodsReceivedNoteItemRepository
+                                    .getTotalRejectedQuantityByAllocationId(
+                                            allocation.getId()
+                                    );
+
+                    long shipped = totalShipped != null ? totalShipped : 0L;
+                    long rejected = totalRejected != null ? totalRejected : 0L;
+
+                    long pending =
+                            allocation.getAllocatedQuantity() - shipped + rejected;
+
+                    if (pending <= 0) {
+                        return null;
+                    }
+
+                    Product product = allocation
+                            .getPurchaseOrderItem()
+                            .getProduct();
+
+                    return new PendingDeliveryLineResponse(
+                            allocation.getId(),
+                            product.getId(),
+                            product.getName(),
+                            product.getSku(),
+                            allocation.getWarehouse().getId(),
+                            allocation.getWarehouse().getName(),
+                            allocation.getAllocatedQuantity(),
+                            shipped,
+                            rejected,
+                            pending
+                    );
+                })
+                .filter(java.util.Objects::nonNull)
+                .toList();
+    }
+
     @Transactional
     public DeliveryNoteResponse createDeliveryNote(
             CreateDeliveryNoteRequest request
@@ -291,35 +382,23 @@ public class DeliveryNoteService {
             PurchaseOrderAllocation allocation,
             Integer newShippedQuantity
     ) {
+        Long totalShipped =
+                deliveryNoteItemRepository
+                        .getTotalShippedQuantityByAllocationId(
+                                allocation.getId()
+                        );
 
-        List<DeliveryNoteItem> previousItems =
-                deliveryNoteItemRepository.findByPurchaseOrderAllocationId(
-                        allocation.getId()
-                );
-
-        // Do not allow another delivery against this allocation
-        // until its previous delivery has been received and recorded.
-        for (DeliveryNoteItem previousItem : previousItems) {
-
-            if (goodsReceivedNoteRepository
-                    .findByDeliveryNoteId(previousItem.getDeliveryNote().getId())
-                    .isEmpty()) {
-                throw new IllegalArgumentException(
-                        "A previous delivery for this allocation is still awaiting a GRN"
-                );
-            }
-        }
-
-        Long acceptedQuantity =
+        Long totalRejected =
                 goodsReceivedNoteItemRepository
-                        .getTotalAcceptedQuantityByAllocationId(allocation.getId());
+                        .getTotalRejectedQuantityByAllocationId(
+                                allocation.getId()
+                        );
 
-        if (acceptedQuantity == null) {
-            acceptedQuantity = 0L;
-        }
+        long shipped = totalShipped != null ? totalShipped : 0L;
+        long rejected = totalRejected != null ? totalRejected : 0L;
 
         long remainingQuantity =
-                allocation.getAllocatedQuantity() - acceptedQuantity;
+                allocation.getAllocatedQuantity() - shipped + rejected;
 
         if (newShippedQuantity > remainingQuantity) {
             throw new IllegalArgumentException(
