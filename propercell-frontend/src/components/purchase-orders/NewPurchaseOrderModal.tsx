@@ -233,7 +233,9 @@ export default function NewPurchaseOrderModal({
                 label:
                     `PR #${item.purchaseRequisitionId} - ` +
                     `${item.warehouseName} - ` +
-                    `Remaining: ${item.remainingQuantity}`,
+                    `Remaining: ${item.remainingQuantity} - ` +
+                    `Already ordered: ${item.orderedQuantity}`,
+
             }));
     };
 
@@ -554,7 +556,7 @@ export default function NewPurchaseOrderModal({
                                 Purchase Order Products
                             </Text>
 
-                            <Button
+                            {/* <Button
                                 size="xs"
                                 variant="light"
                                 color="blue"
@@ -563,7 +565,7 @@ export default function NewPurchaseOrderModal({
                                 disabled={availableProducts.length === 0}
                             >
                                 Add Product
-                            </Button>
+                            </Button> */}
                         </Group>
 
                         <Stack gap="md">
@@ -645,6 +647,7 @@ export default function NewPurchaseOrderModal({
                                                     min={0}
                                                     decimalScale={2}
                                                     fixedDecimalScale
+                                                    thousandSeparator=","
                                                     allowNegative={false}
                                                     value={line.unitBuyingPrice}
                                                     onChange={(value) =>
@@ -658,11 +661,11 @@ export default function NewPurchaseOrderModal({
                                             </Grid.Col>
                                         </Grid>
 
-                                        {selectedProduct && (
+                                        {/* {selectedProduct && (
                                             <Text size="xs" c="dimmed" mt="xs">
                                                 SKU: {selectedProduct.sku}
                                             </Text>
-                                        )}
+                                        )} */}
 
                                         <Group
                                             justify="space-between"
@@ -786,7 +789,7 @@ export default function NewPurchaseOrderModal({
                                                                 </Group>
                                                             </Grid.Col>
 
-                                                            {selectedPR && (
+                                                            {/* {selectedPR && (
                                                                 <Grid.Col span={12}>
                                                                     <Text
                                                                         size="xs"
@@ -803,7 +806,7 @@ export default function NewPurchaseOrderModal({
                                                                         Remaining: {selectedPR.remainingQuantity}
                                                                     </Text>
                                                                 </Grid.Col>
-                                                            )}
+                                                            )} */}
                                                         </Grid>
                                                     );
                                                 }
@@ -813,7 +816,18 @@ export default function NewPurchaseOrderModal({
                                 );
                             })}
                         </Stack>
-
+                        <Group justify="flex-end" mt="md">
+                            <Button
+                                size="xs"
+                                variant="light"
+                                color="blue"
+                                leftSection={<IconPlus size={15} />}
+                                onClick={handleAddLine}
+                                disabled={availableProducts.length === 0}
+                            >
+                                Add Product
+                            </Button>
+                        </Group>
                         {eligibleItems.length === 0 && (
                             <Text size="sm" c="dimmed" mt="sm">
                                 No eligible purchase requisition items are available.

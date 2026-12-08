@@ -12,6 +12,7 @@ import {
     Loader,
     Center,
     Badge,
+    Pagination,
 } from '@mantine/core';
 
 import {
@@ -38,7 +39,6 @@ import ConfirmModal from '../components/common/ConfirmModal';
 
 export default function Users() {
     const [users, setUsers] = useState<User[]>([]);
-    console.log(users, 'users')
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
@@ -49,13 +49,26 @@ export default function Users() {
     const [selectedStatusUser, setSelectedStatusUser] = useState<User | null>(null);
     const [statusLoading, setStatusLoading] = useState(false);
 
-    const fetchUsers = async () => {
+    const [currentPage, setCurrentPage] = useState(1);
+    const [totalPages, setTotalPages] = useState(0);
+    const [totalRecords, setTotalRecords] = useState(0);
+
+    const fetchUsers = async (page = currentPage) => {
         try {
             setLoading(true);
             setError('');
 
-            const response = await getUsers();
+            const response = await getUsers(
+                page - 1,
+                10,
+                '',
+                'id',
+                'asc'
+            );
+
             setUsers(response.content);
+            setTotalPages(response.totalPages);
+            setTotalRecords(response.totalElements);
         } catch (err: any) {
             setError(
                 err.response?.data?.message ||
@@ -67,8 +80,8 @@ export default function Users() {
     };
 
     useEffect(() => {
-        fetchUsers();
-    }, []);
+        fetchUsers(currentPage);
+    }, [currentPage]);
 
     const handleAddUser = () => {
         setSelectedUser(null);
@@ -217,20 +230,38 @@ export default function Users() {
             />
 
             <Paper withBorder radius="md" p="md">
+                <Group justify="flex-end" mb="md">
+                    <Text size="xs" c="dimmed">
+                        {totalRecords} records
+                    </Text>
+                </Group>
+
                 {loading ? (
                     <Center py="xl">
-                        <Loader />
+                        <Loader color="blue" />
                     </Center>
                 ) : error ? (
                     <Center py="xl">
                         <Text c="red">{error}</Text>
                     </Center>
                 ) : (
-                    <StockPilotTable
-                        columns={columns}
-                        data={users}
-                        rowKey="id"
-                    />
+                    <>
+                        <StockPilotTable
+                            columns={columns}
+                            data={users}
+                            rowKey="id"
+                        />
+
+                        {totalPages > 1 && (
+                            <Group justify="flex-end" mt="md">
+                                <Pagination
+                                    value={currentPage}
+                                    onChange={setCurrentPage}
+                                    total={totalPages}
+                                />
+                            </Group>
+                        )}
+                    </>
                 )}
             </Paper>
 

@@ -26,6 +26,19 @@ export interface DeliveryNote {
   items: DeliveryNoteItem[];
 }
 
+export interface PendingDeliveryLine {
+  purchaseOrderAllocationId: number;
+  productId: number;
+  productName: string;
+  productSku: string;
+  warehouseId: number;
+  warehouseName: string;
+  allocatedQuantity: number;
+  totalShippedQuantity: number;
+  totalRejectedQuantity: number;
+  pendingQuantity: number;
+}
+
 export interface CreateDeliveryNoteItemRequest {
   purchaseOrderAllocationId: number;
   shippedQuantity: number;
@@ -56,6 +69,16 @@ const deliveryNoteService = {
     const response = await api.post<DeliveryNote>(
       '/delivery-notes',
       request
+    );
+    return response.data;
+  },
+
+  getPendingLines: async (
+    purchaseOrderId: number,
+    warehouseId: number
+  ): Promise<PendingDeliveryLine[]> => {
+    const response = await api.get<PendingDeliveryLine[]>(
+      `/delivery-notes/pending/${purchaseOrderId}/${warehouseId}`
     );
     return response.data;
   },

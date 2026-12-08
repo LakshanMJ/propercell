@@ -121,12 +121,8 @@ export default function NewPurchaseRequisitionModal({
                 let assignedWarehouseId: string | null = null;
 
                 if (isBranchManager) {
-                    const currentUser = await getUserById(user.userId);
-
-                    if (currentUser.warehouseId) {
-                        assignedWarehouseId = String(
-                            currentUser.warehouseId
-                        );
+                    if (user.warehouseId) {
+                        assignedWarehouseId = String(user.warehouseId);
                     } else {
                         throw new Error(
                             'Your account does not have an assigned warehouse.'
@@ -145,7 +141,7 @@ export default function NewPurchaseRequisitionModal({
                 if (active) {
                     setError(
                         err instanceof Error &&
-                        err.message.includes('assigned warehouse')
+                            err.message.includes('assigned warehouse')
                             ? err.message
                             : 'Unable to load form data. Please try again.'
                     );
@@ -357,7 +353,7 @@ export default function NewPurchaseRequisitionModal({
                                 Requested Products
                             </Text>
 
-                            <Button
+                            {/* <Button
                                 size="xs"
                                 variant="light"
                                 color="blue"
@@ -366,7 +362,7 @@ export default function NewPurchaseRequisitionModal({
                                 disabled={products.length <= items.length}
                             >
                                 Add Product
-                            </Button>
+                            </Button> */}
                         </Group>
 
                         <Stack gap="sm">
@@ -427,7 +423,18 @@ export default function NewPurchaseRequisitionModal({
                                 </Grid>
                             ))}
                         </Stack>
-
+                        <Group justify="flex-end" mt="md">
+                            <Button
+                                size="sm"
+                                variant="light"
+                                color="blue"
+                                leftSection={<IconPlus size={16} />}
+                                onClick={handleAddItem}
+                                disabled={products.length <= items.length}
+                            >
+                                Add Product
+                            </Button>
+                        </Group>
                         {products.length === 0 && (
                             <Text size="sm" c="dimmed" mt="sm">
                                 No active products are available.

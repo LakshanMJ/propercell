@@ -36,6 +36,9 @@ interface DeliveryLine {
     warehouseId: number;
     warehouseName: string;
     allocatedQuantity: number;
+    totalShippedQuantity: number;
+    totalRejectedQuantity: number;
+    pendingQuantity: number;
 }
 
 const getLocalDate = () => {
@@ -73,6 +76,8 @@ export default function NewDeliveryNoteModal({
     const [loading, setLoading] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
+
+    const [deliveryLines, setDeliveryLines] = useState<DeliveryLine[]>([]);
 
     useEffect(() => {
         if (!opened) return;
@@ -166,26 +171,65 @@ export default function NewDeliveryNoteModal({
         );
     }, [selectedPurchaseOrder]);
 
-    const deliveryLines: DeliveryLine[] = useMemo(() => {
-        if (!selectedPurchaseOrder || !warehouseId) return [];
+    // const deliveryLines: DeliveryLine[] = useMemo(() => {
+    //     if (!selectedPurchaseOrder || !warehouseId) return [];
 
-        return selectedPurchaseOrder.items.flatMap((item) =>
-            item.allocations
-                .filter(
-                    (allocation) =>
-                        allocation.warehouseId === Number(warehouseId)
-                )
-                .map((allocation) => ({
-                    purchaseOrderAllocationId: allocation.id,
-                    productId: item.productId,
-                    productName: item.productName,
-                    productSku: item.productSku,
-                    warehouseId: allocation.warehouseId,
-                    warehouseName: allocation.warehouseName,
-                    allocatedQuantity: allocation.allocatedQuantity,
-                }))
-        );
-    }, [selectedPurchaseOrder, warehouseId]);
+    //     return selectedPurchaseOrder.items.flatMap((item) =>
+    //         item.allocations
+    //             .filter(
+    //                 (allocation) =>
+    //                     allocation.warehouseId === Number(warehouseId)
+    //             )
+    //             .map((allocation) => ({
+    //                 purchaseOrderAllocationId: allocation.id,
+    //                 productId: item.productId,
+    //                 productName: item.productName,
+    //                 productSku: item.productSku,
+    //                 warehouseId: allocation.warehouseId,
+    //                 warehouseName: allocation.warehouseName,
+    //                 allocatedQuantity: allocation.allocatedQuantity,
+    //             }))
+    //     );
+    // }, [selectedPurchaseOrder, warehouseId]);
+
+    useEffect(() => {
+        if (!purchaseOrderId || !warehouseId) {
+            setDeliveryLines([]);
+            setQuantities({});
+            return;
+        }
+
+        let active = true;
+
+        const loadPendingLines = async () => {
+            setDeliveryLines([]);
+            setQuantities({});
+            setError(null);
+
+            try {
+                const lines = await deliveryNoteService.getPendingLines(
+                    Number(purchaseOrderId),
+                    Number(warehouseId)
+                );
+
+                if (active) {
+                    setDeliveryLines(lines);
+                }
+            } catch (err) {
+                console.error('Failed to load pending delivery lines:', err);
+
+                if (active) {
+                    setError('Unable to load pending delivery quantities. Please try again.');
+                }
+            }
+        };
+
+        loadPendingLines();
+
+        return () => {
+            active = false;
+        };
+    }, [purchaseOrderId, warehouseId]);
 
     const handlePurchaseOrderChange = (value: string | null) => {
         setPurchaseOrderId(value);
@@ -240,23 +284,32 @@ export default function NewDeliveryNoteModal({
         }
 
         if (deliveryLines.length === 0) {
-            setError('No allocations are available for this warehouse.');
+            setError('No pending delivery quantities are available for this warehouse.');
+            return;
+        }
+
+        const selectedLines = deliveryLines.filter(
+            (line) => (quantities[line.purchaseOrderAllocationId] ?? 0) > 0
+        );
+
+        if (selectedLines.length === 0) {
+            setError('Please enter a shipped quantity for at least one product.');
             return;
         }
 
         const invalidLine = deliveryLines.find((line) => {
-            const quantity = quantities[line.purchaseOrderAllocationId];
+            const quantity = quantities[line.purchaseOrderAllocationId] ?? 0;
 
             return (
                 !Number.isInteger(quantity) ||
-                quantity <= 0 ||
-                quantity > line.allocatedQuantity
+                quantity < 0 ||
+                quantity > line.pendingQuantity
             );
         });
 
         if (invalidLine) {
             setError(
-                `Enter a valid shipped quantity for ${invalidLine.productName}. Quantity must be positive and cannot exceed the allocated quantity.`
+                `Enter a valid shipped quantity for ${invalidLine.productName}. Quantity cannot exceed the pending delivery quantity (${invalidLine.pendingQuantity}).`
             );
             return;
         }
@@ -270,7 +323,7 @@ export default function NewDeliveryNoteModal({
                     supplierDeliveryNoteNumber.trim() || undefined,
                 deliveryDate,
                 notes: notes.trim() || undefined,
-                items: deliveryLines.map((line) => ({
+                items: selectedLines.map((line) => ({
                     purchaseOrderAllocationId:
                         line.purchaseOrderAllocationId,
                     shippedQuantity:
@@ -290,7 +343,7 @@ export default function NewDeliveryNoteModal({
             setSubmitting(false);
         }
     };
-
+    
     return (
         <Modal
             opened={opened}
@@ -386,7 +439,7 @@ export default function NewDeliveryNoteModal({
 
                             {deliveryLines.length === 0 ? (
                                 <Text size="sm" c="dimmed">
-                                    No product allocations found for this warehouse.
+                                    No pending delivery quantities for this warehouse.
                                 </Text>
                             ) : (
                                 <Stack gap="sm">
@@ -410,7 +463,7 @@ export default function NewDeliveryNoteModal({
                                                     </Text>
 
                                                     <Text size="xs" c="dimmed">
-                                                        Allocated quantity: {line.allocatedQuantity}
+                                                        Allocated quantity: {line.allocatedQuantity} | Previously shipped: {line.totalShippedQuantity} | Rejected: {line.totalRejectedQuantity} | Pending: {line.pendingQuantity}
                                                     </Text>
                                                 </Grid.Col>
 
@@ -420,12 +473,12 @@ export default function NewDeliveryNoteModal({
                                                     <NumberInput
                                                         label="Shipped Quantity"
                                                         min={1}
-                                                        max={line.allocatedQuantity}
+                                                        max={line.pendingQuantity}
                                                         allowDecimal={false}
                                                         allowNegative={false}
                                                         value={
                                                             quantities[
-                                                                line.purchaseOrderAllocationId
+                                                            line.purchaseOrderAllocationId
                                                             ] ?? 0
                                                         }
                                                         onChange={(value) =>

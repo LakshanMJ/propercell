@@ -15,6 +15,7 @@ export interface LoginResponse {
   fullName: string;
   email: string;
   role: string;
+  warehouseId: number | null;
 }
 
 export const login = async (
