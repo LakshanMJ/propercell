@@ -18,7 +18,6 @@ import {
 import {
     IconPlus,
     IconEdit,
-    IconTrash,
     IconUserOff,
     IconUserCheck,
 } from '@tabler/icons-react';

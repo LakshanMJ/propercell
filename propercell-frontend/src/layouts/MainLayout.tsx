@@ -3,9 +3,7 @@ import { useState } from 'react';
 
 import {
   ActionIcon,
-  Code,
   Group,
-  Text,
 } from '@mantine/core';
 
 import {
@@ -16,8 +14,6 @@ import {
   IconClipboardList,
   IconUsers,
   IconSettings,
-  IconLogout,
-  IconSwitchHorizontal,
   IconShield,
   IconMenu2,
   IconPackages,
