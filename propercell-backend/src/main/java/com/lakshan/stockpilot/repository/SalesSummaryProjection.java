@@ -1,4 +1,19 @@
+
 package com.lakshan.stockpilot.repository;
 
-public class SalesSummaryProjection {
+import java.math.BigDecimal;
+
+public interface SalesSummaryProjection {
+
+    BigDecimal getTodaySales();
+
+    Long getTodayTransactions();
+
+    BigDecimal getMonthSales();
+
+    Long getMonthTransactions();
+
+    BigDecimal getOutstanding();
+
+    Long getOutstandingTransactions();
 }

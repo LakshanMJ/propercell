@@ -1,4 +1,13 @@
+
 package com.lakshan.stockpilot.dto.sale;
 
-public class SaleSummaryResponse {
-}
+import java.math.BigDecimal;
+
+public record SaleSummaryResponse(
+        BigDecimal todaySales,
+        Long todayTransactions,
+        BigDecimal monthSales,
+        Long monthTransactions,
+        BigDecimal outstanding,
+        Long outstandingTransactions
+) {}

@@ -20,6 +20,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.lakshan.stockpilot.dto.sale.SaleInventoryProductResponse;
 
+import com.lakshan.stockpilot.dto.sale.SaleSummaryResponse;
+import com.lakshan.stockpilot.repository.SalesSummaryProjection;
+import java.time.LocalDate;
+import java.time.ZoneId;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -542,6 +547,56 @@ public class SaleService {
         }
 
         return response;
+    }
+
+
+    @Transactional(readOnly = true)
+    public SaleSummaryResponse getSalesSummary() {
+
+        User user = getAuthenticatedUser();
+        String roleName = getAuthorizedSalesRole(user);
+
+        Long warehouseId = null;
+
+        if ("BRANCH_MANAGER".equals(roleName)) {
+
+            if (user.getWarehouse() == null ||
+                    user.getWarehouse().getId() == null) {
+                throw new IllegalArgumentException(
+                        "No warehouse is assigned to this branch manager");
+            }
+
+            warehouseId = user.getWarehouse().getId();
+        }
+
+        ZoneId zoneId = ZoneId.of("Asia/Colombo");
+        LocalDate today = LocalDate.now(zoneId);
+
+        LocalDateTime todayStart = today.atStartOfDay();
+        LocalDateTime tomorrowStart = today.plusDays(1).atStartOfDay();
+
+        LocalDate month = today.withDayOfMonth(1);
+
+        LocalDateTime monthStart = month.atStartOfDay();
+        LocalDateTime nextMonthStart = month.plusMonths(1).atStartOfDay();
+
+        SalesSummaryProjection summary = saleRepository.getSalesSummary(
+                todayStart,
+                tomorrowStart,
+                monthStart,
+                nextMonthStart,
+                warehouseId,
+                List.of(PaymentStatus.UNPAID, PaymentStatus.PARTIALLY_PAID)
+        );
+
+        return new SaleSummaryResponse(
+                summary.getTodaySales(),
+                summary.getTodayTransactions(),
+                summary.getMonthSales(),
+                summary.getMonthTransactions(),
+                summary.getOutstanding(),
+                summary.getOutstandingTransactions()
+        );
     }
 
     // =========================================================

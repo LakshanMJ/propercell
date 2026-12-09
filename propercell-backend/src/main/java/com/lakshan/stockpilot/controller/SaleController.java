@@ -5,6 +5,7 @@ import com.lakshan.stockpilot.config.ApiRoutes;
 import com.lakshan.stockpilot.dto.sale.CreateSaleRequest;
 import com.lakshan.stockpilot.dto.sale.SaleResponse;
 import com.lakshan.stockpilot.dto.sale.SaleInventoryProductResponse;
+import com.lakshan.stockpilot.dto.sale.SaleSummaryResponse;
 import com.lakshan.stockpilot.entity.PaymentMethod;
 import com.lakshan.stockpilot.entity.PaymentStatus;
 import com.lakshan.stockpilot.service.SaleService;
@@ -113,5 +114,10 @@ public class SaleController {
                         "inline; filename=\"invoice-" + id + ".pdf\""
                 )
                 .body(pdf);
+    }
+
+    @GetMapping("/summary")
+    public ResponseEntity<SaleSummaryResponse> getSalesSummary() {
+        return ResponseEntity.ok(saleService.getSalesSummary());
     }
 }
