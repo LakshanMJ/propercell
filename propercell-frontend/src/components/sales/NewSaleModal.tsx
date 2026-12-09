@@ -119,7 +119,7 @@ const getSuggestedPrice = (allocations: FIFOAllocation[]) => {
         (sum, allocation) =>
             sum +
             allocation.quantity *
-                (allocation.originalSellingPrice ?? 0),
+            (allocation.originalSellingPrice ?? 0),
         0,
     );
 
@@ -285,8 +285,8 @@ export default function NewSaleModal({
         amountPaid === 0
             ? 'UNPAID'
             : amountPaid >= grandTotal
-              ? 'PAID'
-              : 'PARTIALLY_PAID';
+                ? 'PAID'
+                : 'PARTIALLY_PAID';
 
     const updateItem = (
         index: number,
@@ -580,7 +580,18 @@ export default function NewSaleModal({
 
                                 <Grid gutter="xs">
                                     <Grid.Col span={6}>
+                                        {/* <TextInput
+                                            label="Phone Number"
+                                            placeholder="07X XXX XXXX"
+                                            size="sm"
+                                            value={customerPhone}
+                                            onChange={(e) =>
+                                                setCustomerPhone(e.currentTarget.value)
+                                            }
+                                        /> */}
                                         <TextInput
+                                            name="customer-phone"
+                                            autoComplete="tel"
                                             label="Phone Number"
                                             placeholder="07X XXX XXXX"
                                             size="sm"
@@ -1046,8 +1057,8 @@ export default function NewSaleModal({
                                         balance === 0
                                             ? 'green'
                                             : amountPaid > 0
-                                              ? 'orange'
-                                              : 'red'
+                                                ? 'orange'
+                                                : 'red'
                                     }
                                     variant="light"
                                     size="lg"
@@ -1056,8 +1067,8 @@ export default function NewSaleModal({
                                     {balance === 0
                                         ? 'Fully Paid'
                                         : amountPaid > 0
-                                          ? 'Partially Paid'
-                                          : 'Payment Outstanding'}
+                                            ? 'Partially Paid'
+                                            : 'Payment Outstanding'}
                                 </Badge>
                             </Stack>
                         </Paper>

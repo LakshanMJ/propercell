@@ -42,6 +42,15 @@ export interface Sale {
     items: SaleItem[];
 }
 
+export interface SaleSummary {
+    todaySales: number;
+    todayTransactions: number;
+    monthSales: number;
+    monthTransactions: number;
+    outstanding: number;
+    outstandingTransactions: number;
+}
+
 export interface SalesPage {
     content: Sale[];
     totalElements: number;
@@ -149,5 +158,10 @@ export const downloadSaleInvoice = async (
         responseType: 'blob',
     });
 
+    return response.data;
+};
+
+export const getSalesSummary = async (): Promise<SaleSummary> => {
+    const response = await api.get<SaleSummary>('/sales/summary');
     return response.data;
 };

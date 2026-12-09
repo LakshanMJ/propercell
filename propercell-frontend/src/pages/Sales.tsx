@@ -30,17 +30,16 @@ import StockPilotTable, {
     type StockPilotColumn,
 } from '../components/common/StockPilotTable';
 
-// import NewSaleModal, {
-//     type SaleDraft,
-// } from '../components/sales/NewSaleModal';
-
 import {
     getSales,
     createSale,
+    getSalesSummary,
+    type SaleSummary,
     type Sale as ApiSale,
     type CreateSaleRequest,
     type PaymentMethod,
     type PaymentStatus,
+    downloadSaleInvoice,
 } from '../api/sales';
 
 import {
@@ -50,6 +49,9 @@ import {
 
 import ViewSaleModal from '../components/sales/ViewSaleModal';
 import NewSaleModal from '../components/sales/NewSaleModal';
+
+import { ActionIcon, Tooltip } from '@mantine/core';
+import { IconDownload } from '@tabler/icons-react';
 
 // UI model
 interface Sale {
@@ -97,6 +99,7 @@ const mapSale = (sale: ApiSale): Sale => ({
 export default function Sales() {
     const [sales, setSales] = useState<Sale[]>([]);
     const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+    const [downloadingSaleId, setDownloadingSaleId] = useState<number | null>(null);
 
     const [search, setSearch] = useState('');
     const [warehouseFilter, setWarehouseFilter] = useState<string | null>(null);
@@ -114,6 +117,9 @@ export default function Sales() {
     const [newSaleOpened, setNewSaleOpened] = useState(false);
     const [selectedSaleId, setSelectedSaleId] = useState<number | null>(null);
     const [viewSaleOpened, setViewSaleOpened] = useState(false);
+
+    const [summary, setSummary] = useState<SaleSummary | null>(null);
+    const [summaryLoading, setSummaryLoading] = useState(true);
 
     const pageSize = 10;
 
@@ -194,18 +200,57 @@ export default function Sales() {
             sortable: false,
             searchable: false,
             render: (row) => (
-                <Button
-                    variant="subtle"
-                    color="blue"
-                    size="xs"
-                    leftSection={<IconEye size={15} />}
-                    onClick={() => onViewSale(row.id)}
-                >
-                    View
-                </Button>
+                <Group gap="xs">
+                    <Button
+                        variant="subtle"
+                        color="blue"
+                        size="xs"
+                        leftSection={<IconEye size={15} />}
+                        onClick={() => onViewSale(row.id)}
+                    >
+                        View
+                    </Button>
+
+                    <Tooltip label="Download Invoice">
+                        <ActionIcon
+                            variant="light"
+                            color="blue"
+                            onClick={() => handleDownloadInvoice(row)}
+                            loading={downloadingSaleId === row.id}
+                            aria-label="Download invoice"
+                        >
+                            <IconDownload size={17} />
+                        </ActionIcon>
+                    </Tooltip>
+                </Group>
             ),
         },
     ];
+
+    const handleDownloadInvoice = async (sale: Sale) => {
+        setDownloadingSaleId(sale.id);
+
+        try {
+            const blob = await downloadSaleInvoice(sale.id);
+
+            const url = window.URL.createObjectURL(blob);
+            const link = document.createElement('a');
+
+            link.href = url;
+            link.download = `invoice-${sale.saleNumber}.pdf`;
+
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+
+            window.URL.revokeObjectURL(url);
+        } catch (err) {
+            console.error('Failed to download invoice:', err);
+            setError(`Unable to download invoice ${sale.saleNumber}.`);
+        } finally {
+            setDownloadingSaleId(null);
+        }
+    };
 
     // Load warehouses for the warehouse filter
     useEffect(() => {
@@ -324,6 +369,26 @@ export default function Sales() {
         label: warehouse.name,
     }));
 
+    useEffect(() => {
+        console.log('Sales search value:', search);
+    }, [search]);
+
+    useEffect(() => {
+        const fetchSummary = async () => {
+            try {
+                setSummaryLoading(true);
+                const data = await getSalesSummary();
+                setSummary(data);
+            } catch (error) {
+                console.error('Failed to load sales summary:', error);
+            } finally {
+                setSummaryLoading(false);
+            }
+        };
+
+        fetchSummary();
+    }, []);
+
     return (
         <Stack gap="lg">
             <Group justify="space-between" align="center">
@@ -351,10 +416,10 @@ export default function Sales() {
                             <IconShoppingCart size={20} color="gray" />
                         </Group>
                         <Title order={3} mt="sm">
-                            {formatCurrency(185400)}
+                            {summaryLoading ? 'Loading...' : formatCurrency(summary?.todaySales ?? 0)}
                         </Title>
                         <Text size="xs" c="dimmed" mt={4}>
-                            24 transactions
+                            {summaryLoading ? 'Loading...' : `${summary?.todayTransactions ?? 0} transactions`}
                         </Text>
                     </Card>
                 </Grid.Col>
@@ -366,10 +431,10 @@ export default function Sales() {
                             <IconReceipt size={20} color="gray" />
                         </Group>
                         <Title order={3} mt="sm">
-                            {formatCurrency(2400000)}
+                            {summaryLoading ? 'Loading...' : formatCurrency(summary?.monthSales ?? 0)}
                         </Title>
                         <Text size="xs" c="dimmed" mt={4}>
-                            486 transactions
+                            {summaryLoading ? 'Loading...' : `${summary?.monthTransactions ?? 0} transactions`}
                         </Text>
                     </Card>
                 </Grid.Col>
@@ -381,10 +446,12 @@ export default function Sales() {
                             <IconCash size={20} color="gray" />
                         </Group>
                         <Title order={3} mt="sm">
-                            {formatCurrency(45000)}
+                            {summaryLoading ? 'Loading...' : formatCurrency(summary?.outstanding ?? 0)}
                         </Title>
                         <Text size="xs" c="dimmed" mt={4}>
-                            12 unpaid / partially paid
+                            {summaryLoading
+                                ? 'Loading...'
+                                : `${summary?.outstandingTransactions ?? 0} unpaid / partially paid`}
                         </Text>
                     </Card>
                 </Grid.Col>
@@ -404,7 +471,17 @@ export default function Sales() {
                             <Text size="sm" fw={500} mb={5}>
                                 Search
                             </Text>
+                            {/* <TextInput
+                                placeholder="Search sale ID, customer or phone..."
+                                leftSection={<IconSearch size={16} />}
+                                value={search}
+                                onChange={(event) =>
+                                    handleSearchChange(event.currentTarget.value)
+                                }
+                            /> */}
                             <TextInput
+                                name="sales-search"
+                                autoComplete="off"
                                 placeholder="Search sale ID, customer or phone..."
                                 leftSection={<IconSearch size={16} />}
                                 value={search}
