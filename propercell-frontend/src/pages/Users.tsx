@@ -194,7 +194,7 @@ export default function Users() {
     ];
 
     return (
-        <Container fluid>
+        <Container fluid px={0} py={0}>
             <Group justify="space-between" mb="lg">
                 <div>
                     <Title order={2}>Users</Title>

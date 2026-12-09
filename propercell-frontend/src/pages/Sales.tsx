@@ -132,15 +132,17 @@ export default function Sales() {
         {
             key: 'saleNumber',
             label: 'Sale ID',
+            align: 'left',
             searchable: true,
         },
         {
             key: 'customerName',
             label: 'Customer',
+            align: 'left',
             render: (row) => (
                 <Stack gap={2}>
                     <Text size="sm" fw={500}>{row.customerName}</Text>
-                    <Text size="xs" c="dimmed">{row.phone}</Text>
+                    {/* <Text size="xs" c="dimmed">{row.phone}</Text> */}
                 </Stack>
             ),
             searchAccessor: (row) =>
@@ -149,18 +151,24 @@ export default function Sales() {
         {
             key: 'date',
             label: 'Date',
-            render: (row) =>
-                new Date(row.date).toLocaleString(),
+            align: 'left',
+            render: (row) => (
+                <Text size="sm">
+                    {new Date(row.date).toLocaleString()}
+                </Text>
+            ),
             sortAccessor: (row) =>
                 new Date(row.date).getTime(),
         },
         {
             key: 'warehouse',
             label: 'Warehouse',
+            align: 'left',
         },
         {
             key: 'paymentMethod',
             label: 'Payment Method',
+            align: 'left',
             render: (row) => (
                 <Badge variant="light" color="blue">
                     {row.paymentMethod}
@@ -170,6 +178,7 @@ export default function Sales() {
         {
             key: 'paymentStatus',
             label: 'Payment Status',
+            align: 'left',
             render: (row) => {
                 const colors = {
                     Paid: 'green',
@@ -187,7 +196,7 @@ export default function Sales() {
         {
             key: 'total',
             label: 'Total',
-            align: 'right',
+            align: 'left',
             render: (row) => (
                 <Text fw={600} size="sm">
                     {formatCurrency(row.total)}
@@ -197,24 +206,33 @@ export default function Sales() {
         {
             key: 'id',
             label: 'Actions',
+            align: 'left',
             sortable: false,
             searchable: false,
             render: (row) => (
-                <Group gap="xs">
-                    <Button
-                        variant="subtle"
-                        color="blue"
-                        size="xs"
-                        leftSection={<IconEye size={15} />}
-                        onClick={() => onViewSale(row.id)}
-                    >
-                        View
-                    </Button>
+                <Group
+                    gap={4}
+                    justify="flex-start"
+                    wrap="nowrap"
+                    style={{ width: 'fit-content' }}
+                >
+                    <Tooltip label="View Sale">
+                        <ActionIcon
+                            variant="subtle"
+                            color="blue"
+                            size={32}
+                            onClick={() => onViewSale(row.id)}
+                            aria-label="View sale"
+                        >
+                            <IconEye size={17} />
+                        </ActionIcon>
+                    </Tooltip>
 
                     <Tooltip label="Download Invoice">
                         <ActionIcon
                             variant="light"
                             color="blue"
+                            size={32}
                             onClick={() => handleDownloadInvoice(row)}
                             loading={downloadingSaleId === row.id}
                             aria-label="Download invoice"
@@ -226,6 +244,104 @@ export default function Sales() {
             ),
         },
     ];
+
+    // const columns: StockPilotColumn<Sale>[] = [
+    //     {
+    //         key: 'saleNumber',
+    //         label: 'Sale ID',
+    //         searchable: true,
+    //     },
+    //     {
+    //         key: 'customerName',
+    //         label: 'Customer',
+    //         render: (row) => (
+    //             <Stack gap={2}>
+    //                 <Text size="sm" fw={500}>{row.customerName}</Text>
+    //                 <Text size="xs" c="dimmed">{row.phone}</Text>
+    //             </Stack>
+    //         ),
+    //         searchAccessor: (row) =>
+    //             `${row.customerName} ${row.phone}`,
+    //     },
+    //     {
+    //         key: 'date',
+    //         label: 'Date',
+    //         render: (row) =>
+    //             new Date(row.date).toLocaleString(),
+    //         sortAccessor: (row) =>
+    //             new Date(row.date).getTime(),
+    //     },
+    //     {
+    //         key: 'warehouse',
+    //         label: 'Warehouse',
+    //     },
+    //     {
+    //         key: 'paymentMethod',
+    //         label: 'Payment Method',
+    //         render: (row) => (
+    //             <Badge variant="light" color="blue">
+    //                 {row.paymentMethod}
+    //             </Badge>
+    //         ),
+    //     },
+    //     {
+    //         key: 'paymentStatus',
+    //         label: 'Payment Status',
+    //         render: (row) => {
+    //             const colors = {
+    //                 Paid: 'green',
+    //                 'Partially Paid': 'orange',
+    //                 Unpaid: 'red',
+    //             };
+
+    //             return (
+    //                 <Badge color={colors[row.paymentStatus]} variant="light">
+    //                     {row.paymentStatus}
+    //                 </Badge>
+    //             );
+    //         },
+    //     },
+    //     {
+    //         key: 'total',
+    //         label: 'Total',
+    //         align: 'right',
+    //         render: (row) => (
+    //             <Text fw={600} size="sm">
+    //                 {formatCurrency(row.total)}
+    //             </Text>
+    //         ),
+    //     },
+    //     {
+    //         key: 'id',
+    //         label: 'Actions',
+    //         sortable: false,
+    //         searchable: false,
+    //         render: (row) => (
+    //             <Group gap={0} wrap="nowrap">
+    //                 <Button
+    //                     variant="subtle"
+    //                     color="blue"
+    //                     size="xs"
+    //                     leftSection={<IconEye size={15} />}
+    //                     onClick={() => onViewSale(row.id)}
+    //                     style={{ marginRight: 0 }}
+    //                 />
+
+    //                 <Tooltip label="Download Invoice">
+    //                     <ActionIcon
+    //                         variant="light"
+    //                         color="blue"
+    //                         onClick={() => handleDownloadInvoice(row)}
+    //                         loading={downloadingSaleId === row.id}
+    //                         aria-label="Download invoice"
+    //                     >
+    //                         <IconDownload size={17} />
+    //                     </ActionIcon>
+    //                 </Tooltip>
+    //             </Group>
+    //         ),
+    //     },
+    // ];
 
     const handleDownloadInvoice = async (sale: Sale) => {
         setDownloadingSaleId(sale.id);
@@ -551,11 +667,20 @@ export default function Sales() {
                         </Center>
                     ) : (
                         <>
-                            <StockPilotTable
+                            {/* <StockPilotTable
                                 columns={columns}
                                 data={sales}
                                 rowKey="id"
                                 minWidth={1150}
+                                enableSearch={false}
+                                enableSorting={false}
+                            /> */}
+
+                            <StockPilotTable
+                                columns={columns}
+                                data={sales}
+                                rowKey="id"
+                                minWidth={0}
                                 enableSearch={false}
                                 enableSorting={false}
                             />

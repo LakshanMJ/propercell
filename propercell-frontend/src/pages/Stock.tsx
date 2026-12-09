@@ -122,7 +122,7 @@ const Stock = () => {
 
     return (
         <>
-            <Container size="xl" py="md">
+            <Container fluid px={0} py={0}>
                 <Stack gap="lg">
                     <Group justify="space-between" align="center">
                         <div>

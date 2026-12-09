@@ -116,7 +116,7 @@ export default function Roles() {
 	}, []);
 
 	return (
-		<Container fluid>
+		<Container fluid px={0} py={0}>
 			<Group justify="space-between" mb="lg">
 				<div>
 					<Title order={2}>Roles & Permissions</Title>
