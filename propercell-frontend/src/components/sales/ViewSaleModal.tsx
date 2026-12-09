@@ -183,7 +183,7 @@ export default function ViewSaleModal({
             ) : sale ? (
                 <Stack gap="sm">
                     {/* CUSTOMER AND SALE INFORMATION */}
-                    <Grid gutter="sm">
+                    <Grid style={{ gap: 'var(--mantine-spacing-sm)' }}>
                         <Grid.Col span={{ base: 12, md: 7 }}>
                             <Paper withBorder p="sm" radius="md">
                                 <Text fw={600} size="sm" mb="sm">
@@ -198,7 +198,7 @@ export default function ViewSaleModal({
                                         readOnly
                                     />
 
-                                    <Grid gutter="xs">
+                                    <Grid style={{ gap: 'var(--mantine-spacing-sm)' }}>
                                         <Grid.Col span={6}>
                                             <TextInput
                                                 label="Phone"
@@ -332,14 +332,14 @@ export default function ViewSaleModal({
                     </Paper>
 
                     {/* PAYMENT AND INVOICE SUMMARY */}
-                    <Grid gutter="sm">
+                    <Grid style={{ gap: 'var(--mantine-spacing-sm)' }}>
                         <Grid.Col span={{ base: 12, md: 7 }}>
                             <Paper withBorder p="sm" radius="md" h="100%">
                                 <Text fw={600} size="sm" mb="sm">
                                     Payment Details
                                 </Text>
 
-                                <Grid gutter="xs">
+                                <Grid style={{ gap: 'var(--mantine-spacing-sm)' }}>
                                     <Grid.Col span={6}>
                                         <TextInput
                                             label="Payment Method"

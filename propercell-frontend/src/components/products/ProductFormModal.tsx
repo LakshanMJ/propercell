@@ -4,7 +4,6 @@ import {
     Button,
     Group,
     Modal,
-    NumberInput,
     Select,
     Stack,
     TextInput,

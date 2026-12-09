@@ -115,10 +115,14 @@ const StockMovementModal = ({
                 productId: Number(productId),
                 movementType,
                 quantity: Number(quantity),
+                // sourceWarehouseId:
+                //     movementType === 'TRANSFER'
+                //         ? Number(sourceWarehouseId)
+                //         : null,
                 sourceWarehouseId:
                     movementType === 'TRANSFER'
                         ? Number(sourceWarehouseId)
-                        : null,
+                        : undefined,
                 destinationWarehouseId: Number(destinationWarehouseId),
                 buyingPrice:
                     movementType === 'IN' ? Number(buyingPrice) : undefined,

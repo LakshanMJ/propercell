@@ -225,7 +225,7 @@ export default function ViewPurchaseRequisitionModal({
                     )}
 
                     {/* REQUISITION INFORMATION */}
-                    <Grid gutter="sm">
+                    <Grid style={{ gap: 'var(--mantine-spacing-sm)' }}>
                         <Grid.Col span={{ base: 12, md: 7 }}>
                             <Paper withBorder p="sm" radius="md">
                                 <Text fw={600} size="sm" mb="sm">

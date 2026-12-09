@@ -17,7 +17,6 @@ import {
     Text,
     TextInput,
     Textarea,
-    Tooltip,
 } from '@mantine/core';
 import { IconInfoCircle, IconPlus, IconTrash } from '@tabler/icons-react';
 
@@ -25,7 +24,6 @@ import {
     getSaleInventory,
     type CreateSaleRequest,
     type SaleInventoryProduct,
-    type SaleInventoryBatch,
 } from '../../api/sales';
 import { getWarehouses, type Warehouse } from '../../api/warehouseService';
 
@@ -559,7 +557,7 @@ export default function NewSaleModal({
                 )}
 
                 {/* CUSTOMER AND SALE INFORMATION */}
-                <Grid gutter="sm">
+                <Grid style={{ gap: 'var(--mantine-spacing-sm)' }}>
                     <Grid.Col span={{ base: 12, md: 7 }}>
                         <Paper withBorder p="sm" radius="md" h="100%">
                             <Stack gap="xs">
@@ -578,7 +576,7 @@ export default function NewSaleModal({
                                     required
                                 />
 
-                                <Grid gutter="xs">
+                                <Grid style={{ gap: 'var(--mantine-spacing-sm)' }}>
                                     <Grid.Col span={6}>
                                         {/* <TextInput
                                             label="Phone Number"
@@ -883,7 +881,7 @@ export default function NewSaleModal({
                 </Paper>
 
                 {/* PAYMENT AND INVOICE SUMMARY */}
-                <Grid gutter="sm">
+                <Grid style={{ gap: 'var(--mantine-spacing-sm)' }}>
                     <Grid.Col span={{ base: 12, md: 7 }}>
                         <Paper withBorder p="sm" radius="md" h="100%">
                             <Stack gap="xs">
@@ -891,7 +889,7 @@ export default function NewSaleModal({
                                     Payment Details
                                 </Text>
 
-                                <Grid gutter="xs">
+                                <Grid style={{ gap: 'var(--mantine-spacing-sm)' }}>
                                     <Grid.Col span={6}>
                                         <Select
                                             label="Payment Method"

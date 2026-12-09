@@ -43,7 +43,8 @@ export default function Login() {
     };
 
     return (
-        <Grid gutter={0} mih="100vh">
+        // <Grid gutter={0} mih="100vh">
+        <Grid mih="100vh" style={{ gap: 0 }}>
             {/* Left banner */}
             <Grid.Col span={{ base: 12, md: 7 }}>
                 <Center mih="100vh" p="xl">

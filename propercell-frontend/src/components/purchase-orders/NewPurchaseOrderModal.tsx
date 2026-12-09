@@ -189,19 +189,35 @@ export default function NewPurchaseOrderModal({
         return hasEligibleRequisition && !alreadySelected;
     });
 
+    // const getSelectedRequisitionItemIds = (
+    //     excludedLineIndex: number,
+    //     excludedAllocationIndex: number
+    // ) => {
+    //     return items.flatMap((line, lineIndex) =>
+    //         line.allocations
+    //             .filter((allocation, allocationIndex) => {
+    //                 return !(
+    //                     lineIndex === excludedLineIndex &&
+    //                     allocationIndex === excludedAllocationIndex
+    //                 );
+    //             })
+    //             .map((allocation) => allocation.purchaseRequisitionItemId)
+    //             .filter((id): id is string => id !== null)
+    //     );
+    // };
+
     const getSelectedRequisitionItemIds = (
         excludedLineIndex: number,
         excludedAllocationIndex: number
     ) => {
         return items.flatMap((line, lineIndex) =>
             line.allocations
-                .filter((allocation, allocationIndex) => {
-                    return !(
-                        lineIndex === excludedLineIndex &&
-                        allocationIndex === excludedAllocationIndex
-                    );
-                })
-                .map((allocation) => allocation.purchaseRequisitionItemId)
+                .filter(
+                    (_, allocationIndex) =>
+                        lineIndex !== excludedLineIndex ||
+                        allocationIndex !== excludedAllocationIndex
+                )
+                .map(({ purchaseRequisitionItemId }) => purchaseRequisitionItemId)
                 .filter((id): id is string => id !== null)
         );
     };
@@ -570,10 +586,10 @@ export default function NewPurchaseOrderModal({
 
                         <Stack gap="md">
                             {items.map((line, lineIndex) => {
-                                const selectedProduct = products.find(
-                                    (product) =>
-                                        String(product.id) === line.productId
-                                );
+                                // const selectedProduct = products.find(
+                                //     (product) =>
+                                //         String(product.id) === line.productId
+                                // );
 
                                 return (
                                     <Paper
@@ -704,7 +720,8 @@ export default function NewPurchaseOrderModal({
                                                         <Grid
                                                             key={allocationIndex}
                                                             align="end"
-                                                            gutter="sm"
+                                                            // gutter="sm"
+                                                            style={{ gap: 'var(--mantine-spacing-sm)' }}
                                                         >
                                                             <Grid.Col
                                                                 span={{ base: 12, sm: 7 }}

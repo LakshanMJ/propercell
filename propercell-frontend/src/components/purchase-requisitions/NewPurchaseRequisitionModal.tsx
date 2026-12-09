@@ -27,7 +27,7 @@ import {
     type Warehouse,
 } from '../../api/warehouseService';
 
-import { getUserById } from '../../api/userService';
+// import { getUserById } from '../../api/userService';
 import { useAuth } from '../../auth/AuthContext';
 
 import {
@@ -370,7 +370,7 @@ export default function NewPurchaseRequisitionModal({
                                 <Grid
                                     key={index}
                                     align="end"
-                                    gutter="sm"
+                                    style={{ gap: 'var(--mantine-spacing-sm)' }}
                                 >
                                     <Grid.Col span={{ base: 12, sm: 7 }}>
                                         <Select

@@ -7,7 +7,6 @@ import {
     Group,
     Indicator,
     Menu,
-    Text,
     useMantineColorScheme,
     useComputedColorScheme
 } from '@mantine/core';
