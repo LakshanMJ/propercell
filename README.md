@@ -62,11 +62,8 @@ The system is built with a React and TypeScript frontend and a Spring Boot REST 
 ### Procurement Management
 ![Purchase Orders](propercell-frontend/src/assets/images/po.png)
 
-### Warehouse Management
-![Warehouses](propercell-frontend/src/assets/images/warehouses.png)
-
-### Sales Management
-![Sales](propercell-frontend/src/assets/images/sales.png)
+### Stock Movements
+![Stock Movements](propercell-frontend/src/assets/images/stock-movements.png)
 
 ## Technology Stack
 
