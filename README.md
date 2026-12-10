@@ -5,6 +5,10 @@ A full-stack shop management system designed for mobile phone and accessories re
 
 The system is built with a React and TypeScript frontend and a Spring Boot REST API backed by PostgreSQL. It is designed to support day-to-day retail operations, from requesting stock and purchasing from suppliers to receiving goods into warehouses and managing sales.
 
+## Application Preview
+
+![Propercell Dashboard](docs/images/login.png)
+
 ## Features
 
 ### Inventory Management
