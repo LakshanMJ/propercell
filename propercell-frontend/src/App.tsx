@@ -29,7 +29,6 @@ function Dashboard() {
     <Container fluid>
       <Title order={2}>Dashboard</Title>
       <Text c="dimmed" mt="xs">
-        Welcome to StockPilot.
       </Text>
     </Container>
   );
