@@ -7,7 +7,7 @@ The system is built with a React and TypeScript frontend and a Spring Boot REST 
 
 ## Application Preview
 
-![Propercell Login](assets/images/login.png)
+![Propercell Login](propercell-frontend/src/assets/images/login.png)
 
 ## Features
 
