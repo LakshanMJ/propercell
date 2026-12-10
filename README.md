@@ -57,10 +57,10 @@ The system is built with a React and TypeScript frontend and a Spring Boot REST 
 ![Sales](propercell-frontend/src/assets/images/sale.png)
 
 ### Inventory Management
-![Products](propercell-frontend/src/assets/images/products.png)
+![Stock](propercell-frontend/src/assets/images/stock.png)
 
 ### Procurement Management
-![Purchase Orders](propercell-frontend/src/assets/images/purchase-orders.png)
+![Purchase Orders](propercell-frontend/src/assets/images/po.png)
 
 ### Warehouse Management
 ![Warehouses](propercell-frontend/src/assets/images/warehouses.png)
