@@ -154,7 +154,7 @@ export default function Login() {
                         radius="md"
                     >
                         <Title order={2} ta="center" c="blue">
-                            PropperCell
+                            ProperCell
                         </Title>
 
                         <Text c="dimmed" size="sm" ta="center" mt={5} mb={30}>
