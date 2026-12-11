@@ -1,9 +1,9 @@
 
 # Propercell
 
-A full-stack shop management system designed for mobile phone and accessories retailers. Propercell brings inventory management, procurement, warehouse operations, and sales into one centralized application.
+Propercell is a full-stack ERP system developed for a retail business specializing in mobile phones, computers, laptops, accessories, and related electronics. It brings inventory management, procurement, warehouse operations, and sales together in one centralized platform.
 
-The system is built with a React and TypeScript frontend and a Spring Boot REST API backed by PostgreSQL. It is designed to support day-to-day retail operations, from requesting stock and purchasing from suppliers to receiving goods into warehouses and managing sales.
+Built with React, TypeScript, Java Spring Boot, and PostgreSQL, it streamlines business operations through integrated workflows for stock requests, supplier purchasing, goods receiving, warehouse inventory, and sales management.
 
 ## Application Preview
 
@@ -50,6 +50,20 @@ The system is built with a React and TypeScript frontend and a Spring Boot REST 
 - Assign roles and permissions.
 - Support role-based access for different operational responsibilities.
 - Associate users with warehouses where applicable.
+
+## Application Screenshots
+
+### Sales
+![Sales](propercell-frontend/src/assets/images/sale.png)
+
+### Inventory Management
+![Stock](propercell-frontend/src/assets/images/stock.png)
+
+### Procurement Management
+![Purchase Orders](propercell-frontend/src/assets/images/po.png)
+
+### Stock Movements
+![Stock Movements](propercell-frontend/src/assets/images/stock-movements.png)
 
 ## Technology Stack
 
