@@ -6,6 +6,9 @@ import com.lakshan.stockpilot.dto.saleitem.CreateSaleItemRequest;
 import com.lakshan.stockpilot.dto.sale.SaleResponse;
 import com.lakshan.stockpilot.dto.saleitem.SaleItemResponse;
 import com.lakshan.stockpilot.dto.stockmovement.CreateStockMovementRequest;
+import com.lakshan.stockpilot.dto.sale.SaleInventoryProductResponse;
+import com.lakshan.stockpilot.dto.sale.SaleSummaryResponse;
+
 import com.lakshan.stockpilot.entity.*;
 import com.lakshan.stockpilot.exception.ResourceNotFoundException;
 import com.lakshan.stockpilot.repository.*;
@@ -14,25 +17,23 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.lakshan.stockpilot.dto.sale.SaleInventoryProductResponse;
 
-import com.lakshan.stockpilot.dto.sale.SaleSummaryResponse;
-import com.lakshan.stockpilot.repository.SalesSummaryProjection;
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.Map;
-
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -49,6 +50,9 @@ public class SaleService {
     private final StockMovementService stockMovementService;
     private final StockBatchRepository stockBatchRepository;
 
+    private final RepairJobRepository repairJobRepository;
+    private final RepairJobPartRepository repairJobPartRepository;
+
     public SaleService(
             SaleRepository saleRepository,
             SaleItemRepository saleItemRepository,
@@ -58,7 +62,9 @@ public class SaleService {
             WarehouseRepository warehouseRepository,
             UserRepository userRepository,
             StockMovementService stockMovementService,
-            StockBatchRepository stockBatchRepository
+            StockBatchRepository stockBatchRepository,
+            RepairJobRepository repairJobRepository,
+            RepairJobPartRepository repairJobPartRepository
     ) {
         this.saleRepository = saleRepository;
         this.saleItemRepository = saleItemRepository;
@@ -69,6 +75,8 @@ public class SaleService {
         this.userRepository = userRepository;
         this.stockMovementService = stockMovementService;
         this.stockBatchRepository = stockBatchRepository;
+        this.repairJobRepository = repairJobRepository;
+        this.repairJobPartRepository = repairJobPartRepository;
     }
 
     // =========================================================
@@ -96,7 +104,15 @@ public class SaleService {
                     "You do not have permission to create sales");
         }
 
-        // Validate warehouse.
+        // Repair invoice uses its own dedicated processing path.
+        if (request.getRepairJobId() != null) {
+            return createRepairInvoice(request, user, roleName);
+        }
+
+        // =====================================================
+        // NORMAL PRODUCT SALE
+        // =====================================================
+
         Warehouse warehouse = warehouseRepository.findById(
                 request.getWarehouseId()
         ).orElseThrow(() ->
@@ -106,7 +122,6 @@ public class SaleService {
             throw new IllegalArgumentException("Warehouse is inactive");
         }
 
-        // Branch managers can only sell from their assigned warehouse.
         if ("BRANCH_MANAGER".equals(roleName)) {
 
             if (user.getWarehouse() == null ||
@@ -116,15 +131,7 @@ public class SaleService {
             }
         }
 
-        // Validate sale date.
-        LocalDateTime saleDate = request.getSaleDate() != null
-                ? request.getSaleDate()
-                : LocalDateTime.now();
-
-        if (saleDate.isAfter(LocalDateTime.now())) {
-            throw new IllegalArgumentException(
-                    "Sale date cannot be in the future");
-        }
+        LocalDateTime saleDate = validateSaleDate(request.getSaleDate());
 
         BigDecimal discount = request.getDiscount() != null
                 ? request.getDiscount()
@@ -135,42 +142,38 @@ public class SaleService {
                     "Discount cannot be negative");
         }
 
-        // Prevent duplicate product entries in one sale.
+        if (request.getItems() == null || request.getItems().isEmpty()) {
+            throw new IllegalArgumentException(
+                    "At least one product is required");
+        }
+
         Set<Long> productIds = new HashSet<>();
 
         for (CreateSaleItemRequest item : request.getItems()) {
+
+            if (item.getProductId() == null) {
+                throw new IllegalArgumentException(
+                        "Product ID is required");
+            }
+
             if (!productIds.add(item.getProductId())) {
                 throw new IllegalArgumentException(
                         "A product can only appear once in a sale");
             }
         }
 
-        // Create the sale header.
-        Sale sale = new Sale();
-
-        String invoiceNumber = generateInvoiceNumber();
-
-        sale.setInvoiceNumber(invoiceNumber);
-        sale.setCustomerName(request.getCustomerName());
-        sale.setCustomerPhone(request.getCustomerPhone());
-        sale.setCustomerEmail(request.getCustomerEmail());
-        sale.setWarehouse(warehouse);
-        sale.setCreatedBy(user);
-        sale.setSaleDate(saleDate);
-        sale.setDiscount(discount);
-        sale.setPaymentMethod(request.getPaymentMethod());
-        sale.setAmountPaid(BigDecimal.ZERO);
-        sale.setNotes(request.getNotes());
-        sale.setSubtotal(BigDecimal.ZERO);
-        sale.setGrandTotal(BigDecimal.ZERO);
-        sale.setPaymentStatus(PaymentStatus.UNPAID);
-        sale.setCreatedAt(LocalDateTime.now());
+        Sale sale = createSaleHeader(
+                request,
+                user,
+                warehouse,
+                saleDate,
+                discount
+        );
 
         sale = saleRepository.save(sale);
 
         BigDecimal subtotal = BigDecimal.ZERO;
 
-        // Process each requested product.
         for (CreateSaleItemRequest itemRequest : request.getItems()) {
 
             Product product = productRepository.findByIdForUpdate(
@@ -196,7 +199,7 @@ public class SaleService {
                         "Selling price must be greater than zero");
             }
 
-            // Existing service handles FIFO and stock deduction.
+            // Existing FIFO stock deduction for normal sales.
             CreateStockMovementRequest movementRequest =
                     new CreateStockMovementRequest();
 
@@ -204,12 +207,11 @@ public class SaleService {
             movementRequest.setSourceWarehouseId(warehouse.getId());
             movementRequest.setMovementType(MovementType.OUT);
             movementRequest.setQuantity(itemRequest.getQuantity());
-            movementRequest.setNote("Sale invoice: " + invoiceNumber);
+            movementRequest.setNote("Sale invoice: " + sale.getInvoiceNumber());
 
             StockMovement movement =
                     stockMovementService.createMovement(movementRequest);
 
-            // Retrieve the exact FIFO allocations created by the movement.
             List<StockMovementBatchAllocation> batchAllocations =
                     stockMovementBatchAllocationRepository
                             .findByStockMovement_Id(movement.getId());
@@ -231,7 +233,6 @@ public class SaleService {
 
             if (manualPrice != null) {
 
-                // Consolidated invoice line with manually overridden price.
                 SaleItem saleItem = createSaleItem(
                         sale,
                         product,
@@ -250,9 +251,7 @@ public class SaleService {
 
                 subtotal = subtotal.add(lineTotal);
 
-                // Keep each original FIFO batch allocation separately.
                 for (StockMovementBatchAllocation allocation : batchAllocations) {
-
                     createSaleBatchAllocation(
                             saleItem,
                             allocation,
@@ -262,17 +261,10 @@ public class SaleService {
 
             } else {
 
-                // Default: one invoice line for each FIFO batch price.
                 for (StockMovementBatchAllocation allocation : batchAllocations) {
 
                     BigDecimal originalSellingPrice =
-                            allocation.getSellingPrice();
-
-                    if (originalSellingPrice == null ||
-                            originalSellingPrice.signum() <= 0) {
-                        throw new IllegalStateException(
-                                "Invalid selling price in FIFO batch");
-                    }
+                            getOriginalSellingPrice(allocation);
 
                     int quantity = allocation.getQuantity();
 
@@ -303,7 +295,247 @@ public class SaleService {
             }
         }
 
-        // Calculate final amounts.
+        return completeSale(
+                sale,
+                request,
+                subtotal,
+                discount
+        );
+    }
+
+    // =========================================================
+    // CREATE REPAIR INVOICE
+    // =========================================================
+
+    private SaleResponse createRepairInvoice(
+            CreateSaleRequest request,
+            User user,
+            String roleName
+    ) {
+
+        // Lock the repair job to prevent concurrent invoicing.
+        RepairJob repairJob = repairJobRepository
+                .findByIdForUpdate(request.getRepairJobId())
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Repair job not found"));
+
+        if (repairJob.getStatus() != RepairJobStatus.COMPLETED) {
+            throw new IllegalArgumentException(
+                    "Only completed repair jobs can be invoiced");
+        }
+
+        if (repairJob.getSale() != null) {
+            throw new IllegalArgumentException(
+                    "This repair job has already been invoiced");
+        }
+
+        Warehouse warehouse = repairJob.getWarehouse();
+
+        if (warehouse == null || !warehouse.isActive()) {
+            throw new IllegalArgumentException(
+                    "Repair job warehouse is unavailable or inactive");
+        }
+
+        // Do not trust the warehouse supplied by the frontend.
+        if (request.getWarehouseId() == null ||
+                !request.getWarehouseId().equals(warehouse.getId())) {
+            throw new IllegalArgumentException(
+                    "Invoice warehouse does not match the repair job warehouse");
+        }
+
+        if ("BRANCH_MANAGER".equals(roleName)) {
+
+            if (user.getWarehouse() == null ||
+                    !user.getWarehouse().getId().equals(warehouse.getId())) {
+                throw new IllegalArgumentException(
+                        "You can only invoice repair jobs from your assigned warehouse");
+            }
+        }
+
+        LocalDateTime saleDate = validateSaleDate(request.getSaleDate());
+
+        BigDecimal discount = request.getDiscount() != null
+                ? request.getDiscount()
+                : BigDecimal.ZERO;
+
+        if (discount.signum() < 0) {
+            throw new IllegalArgumentException(
+                    "Discount cannot be negative");
+        }
+
+        // Customer information comes from the repair job.
+        Sale sale = new Sale();
+
+        String invoiceNumber = generateInvoiceNumber();
+
+        sale.setInvoiceNumber(invoiceNumber);
+        sale.setCustomerName(repairJob.getCustomerName());
+        sale.setCustomerPhone(repairJob.getCustomerContact());
+        sale.setCustomerEmail(null);
+        sale.setWarehouse(warehouse);
+        sale.setCreatedBy(user);
+        sale.setSaleDate(saleDate);
+        sale.setDiscount(discount);
+        sale.setPaymentMethod(request.getPaymentMethod());
+        sale.setAmountPaid(BigDecimal.ZERO);
+        sale.setSubtotal(BigDecimal.ZERO);
+        sale.setGrandTotal(BigDecimal.ZERO);
+        sale.setPaymentStatus(PaymentStatus.UNPAID);
+        sale.setCreatedAt(LocalDateTime.now());
+
+        String repairNote = "Repair job: " + repairJob.getJobNumber();
+
+        sale.setNotes(
+                request.getNotes() == null || request.getNotes().isBlank()
+                        ? repairNote
+                        : request.getNotes() + " | " + repairNote
+        );
+
+        sale = saleRepository.save(sale);
+
+        BigDecimal subtotal = BigDecimal.ZERO;
+
+        // Retrieve parts recorded against this repair job.
+        List<RepairJobPart> repairParts =
+                repairJobPartRepository
+                        .findByRepairJobIdOrderByAddedAtAsc(repairJob.getId());
+
+        for (RepairJobPart repairPart : repairParts) {
+
+            Product product = repairPart.getProduct();
+
+            if (product == null) {
+                throw new IllegalStateException(
+                        "A repair part has no associated product");
+            }
+
+            if (repairPart.getQuantity() == null ||
+                    repairPart.getQuantity() <= 0) {
+                throw new IllegalStateException(
+                        "Invalid repair part quantity");
+            }
+
+            BigDecimal sellingPrice = repairPart.getUnitSellingPrice();
+
+            if (sellingPrice == null || sellingPrice.signum() <= 0) {
+                throw new IllegalStateException(
+                        "Invalid selling price for repair part: "
+                                + product.getName());
+            }
+
+            if (repairPart.getStockMovement() == null) {
+                throw new IllegalStateException(
+                        "Stock movement is missing for repair part: "
+                                + product.getName());
+            }
+
+            // Retrieve the original FIFO allocations.
+            // Do NOT create another stock movement here.
+            List<StockMovementBatchAllocation> batchAllocations =
+                    stockMovementBatchAllocationRepository
+                            .findByStockMovement_Id(
+                                    repairPart.getStockMovement().getId()
+                            );
+
+            if (batchAllocations.isEmpty()) {
+                throw new IllegalStateException(
+                        "FIFO allocations are missing for repair part: "
+                                + product.getName());
+            }
+
+            int allocatedQuantity = batchAllocations.stream()
+                    .mapToInt(StockMovementBatchAllocation::getQuantity)
+                    .sum();
+
+            if (allocatedQuantity != repairPart.getQuantity()) {
+                throw new IllegalStateException(
+                        "Repair part FIFO allocation quantity does not match "
+                                + "the recorded repair quantity: "
+                                + product.getName());
+            }
+
+            // One invoice line per repair part.
+            SaleItem saleItem = createSaleItem(
+                    sale,
+                    product,
+                    repairPart.getQuantity(),
+                    sellingPrice,
+                    null,
+                    false
+            );
+
+            BigDecimal lineTotal = sellingPrice.multiply(
+                    BigDecimal.valueOf(repairPart.getQuantity())
+            );
+
+            saleItem.setLineTotal(lineTotal);
+            saleItem = saleItemRepository.save(saleItem);
+
+            subtotal = subtotal.add(lineTotal);
+
+            // Copy each original FIFO allocation to the invoice.
+            for (StockMovementBatchAllocation allocation : batchAllocations) {
+
+                createSaleBatchAllocation(
+                        saleItem,
+                        allocation,
+                        sellingPrice
+                );
+            }
+        }
+
+        // Add labour as a service line.
+        BigDecimal labourCharge = repairJob.getLabourCharge() != null
+                ? repairJob.getLabourCharge()
+                : BigDecimal.ZERO;
+
+        if (labourCharge.signum() < 0) {
+            throw new IllegalStateException(
+                    "Repair labour charge cannot be negative");
+        }
+
+        SaleItem labourItem = new SaleItem();
+
+        labourItem.setSale(sale);
+        labourItem.setProduct(null);
+        labourItem.setProductName("Repair labour");
+        labourItem.setLineType(SaleItemType.SERVICE);
+        labourItem.setQuantity(1);
+        labourItem.setUnitSellingPrice(labourCharge);
+        labourItem.setSuggestedUnitSellingPrice(null);
+        labourItem.setPriceOverridden(false);
+        labourItem.setLineTotal(labourCharge);
+
+        saleItemRepository.save(labourItem);
+
+        subtotal = subtotal.add(labourCharge);
+
+        // Complete totals and payment status.
+        SaleResponse response = completeSale(
+                sale,
+                request,
+                subtotal,
+                discount
+        );
+
+        // Link the repair job to its invoice.
+        repairJob.setSale(sale);
+        repairJobRepository.save(repairJob);
+
+        return response;
+    }
+
+    // =========================================================
+    // COMPLETE SALE TOTALS
+    // =========================================================
+
+    private SaleResponse completeSale(
+            Sale sale,
+            CreateSaleRequest request,
+            BigDecimal subtotal,
+            BigDecimal discount
+    ) {
+
         if (discount.compareTo(subtotal) > 0) {
             throw new IllegalArgumentException(
                     "Discount cannot exceed subtotal");
@@ -375,7 +607,6 @@ public class SaleService {
                     "Page size must be between 1 and 100");
         }
 
-        // Only allow known sortable fields.
         List<String> allowedSortFields = List.of(
                 "id",
                 "invoiceNumber",
@@ -404,7 +635,6 @@ public class SaleService {
                 Sort.by(sortDirection, sortBy)
         );
 
-        // Branch managers are always restricted to their assigned warehouse.
         if ("BRANCH_MANAGER".equals(roleName)) {
 
             if (user.getWarehouse() == null ||
@@ -463,10 +693,9 @@ public class SaleService {
         return mapToSaleResponse(sale);
     }
 
-
     // =========================================================
-// GET INVENTORY FOR NEW SALE
-// =========================================================
+    // GET INVENTORY FOR NEW SALE
+    // =========================================================
 
     @Transactional(readOnly = true)
     public List<SaleInventoryProductResponse> getSaleInventory(Long warehouseId) {
@@ -482,7 +711,6 @@ public class SaleService {
             throw new IllegalArgumentException("Warehouse is inactive");
         }
 
-        // Branch managers can only access their assigned warehouse.
         if ("BRANCH_MANAGER".equals(roleName)) {
 
             if (user.getWarehouse() == null ||
@@ -497,10 +725,10 @@ public class SaleService {
         List<StockBatch> batches =
                 stockBatchRepository.findAvailableBatchesByWarehouseId(warehouseId);
 
-        // Group batches by product while preserving FIFO order.
         Map<Long, List<StockBatch>> groupedBatches = new LinkedHashMap<>();
 
         for (StockBatch batch : batches) {
+
             Long productId = batch.getProduct().getId();
 
             groupedBatches
@@ -549,6 +777,9 @@ public class SaleService {
         return response;
     }
 
+    // =========================================================
+    // SALES SUMMARY
+    // =========================================================
 
     @Transactional(readOnly = true)
     public SaleSummaryResponse getSalesSummary() {
@@ -640,6 +871,49 @@ public class SaleService {
         return roleName;
     }
 
+    private LocalDateTime validateSaleDate(LocalDateTime saleDate) {
+
+        LocalDateTime validatedDate = saleDate != null
+                ? saleDate
+                : LocalDateTime.now();
+
+        if (validatedDate.isAfter(LocalDateTime.now())) {
+            throw new IllegalArgumentException(
+                    "Sale date cannot be in the future");
+        }
+
+        return validatedDate;
+    }
+
+    private Sale createSaleHeader(
+            CreateSaleRequest request,
+            User user,
+            Warehouse warehouse,
+            LocalDateTime saleDate,
+            BigDecimal discount
+    ) {
+
+        Sale sale = new Sale();
+
+        sale.setInvoiceNumber(generateInvoiceNumber());
+        sale.setCustomerName(request.getCustomerName());
+        sale.setCustomerPhone(request.getCustomerPhone());
+        sale.setCustomerEmail(request.getCustomerEmail());
+        sale.setWarehouse(warehouse);
+        sale.setCreatedBy(user);
+        sale.setSaleDate(saleDate);
+        sale.setDiscount(discount);
+        sale.setPaymentMethod(request.getPaymentMethod());
+        sale.setAmountPaid(BigDecimal.ZERO);
+        sale.setNotes(request.getNotes());
+        sale.setSubtotal(BigDecimal.ZERO);
+        sale.setGrandTotal(BigDecimal.ZERO);
+        sale.setPaymentStatus(PaymentStatus.UNPAID);
+        sale.setCreatedAt(LocalDateTime.now());
+
+        return sale;
+    }
+
     private SaleItem createSaleItem(
             Sale sale,
             Product product,
@@ -648,11 +922,13 @@ public class SaleService {
             BigDecimal suggestedPrice,
             boolean priceOverridden
     ) {
+
         SaleItem saleItem = new SaleItem();
 
         saleItem.setSale(sale);
         saleItem.setProduct(product);
         saleItem.setProductName(product.getName());
+        saleItem.setLineType(SaleItemType.PRODUCT);
         saleItem.setQuantity(quantity);
         saleItem.setUnitSellingPrice(sellingPrice);
         saleItem.setSuggestedUnitSellingPrice(suggestedPrice);
@@ -661,11 +937,35 @@ public class SaleService {
         return saleItem;
     }
 
+    private BigDecimal getOriginalSellingPrice(
+            StockMovementBatchAllocation movementAllocation
+    ) {
+
+        BigDecimal originalSellingPrice =
+                movementAllocation.getSellingPrice();
+
+        if (originalSellingPrice == null &&
+                movementAllocation.getStockBatch() != null) {
+
+            originalSellingPrice =
+                    movementAllocation.getStockBatch().getSellingPrice();
+        }
+
+        if (originalSellingPrice == null ||
+                originalSellingPrice.signum() <= 0) {
+            throw new IllegalStateException(
+                    "Invalid original selling price in FIFO batch");
+        }
+
+        return originalSellingPrice;
+    }
+
     private void createSaleBatchAllocation(
             SaleItem saleItem,
             StockMovementBatchAllocation movementAllocation,
             BigDecimal actualSellingPrice
     ) {
+
         SaleItemBatchAllocation allocation =
                 new SaleItemBatchAllocation();
 
@@ -673,14 +973,17 @@ public class SaleService {
         allocation.setStockBatch(movementAllocation.getStockBatch());
         allocation.setQuantity(movementAllocation.getQuantity());
         allocation.setBuyingPrice(movementAllocation.getBuyingPrice());
+
         allocation.setOriginalSellingPrice(
-                movementAllocation.getSellingPrice());
+                getOriginalSellingPrice(movementAllocation));
+
         allocation.setActualSellingPrice(actualSellingPrice);
 
         saleItemBatchAllocationRepository.save(allocation);
     }
 
     private String generateInvoiceNumber() {
+
         return "INV-" + UUID.randomUUID()
                 .toString()
                 .substring(0, 8)
@@ -694,8 +997,11 @@ public class SaleService {
                 .stream()
                 .map(item -> new SaleItemResponse(
                         item.getId(),
-                        item.getProduct().getId(),
+                        item.getProduct() != null
+                                ? item.getProduct().getId()
+                                : null,
                         item.getProductName(),
+                        item.getLineType(),
                         item.getQuantity(),
                         item.getUnitSellingPrice(),
                         item.getSuggestedUnitSellingPrice(),

@@ -1,4 +1,7 @@
+
 package com.lakshan.stockpilot.entity;
 
-public class RepairJobStatus {
+public enum RepairJobStatus {
+    PENDING,
+    COMPLETED
 }

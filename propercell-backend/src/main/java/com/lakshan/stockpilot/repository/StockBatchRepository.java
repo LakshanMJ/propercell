@@ -49,4 +49,17 @@ public interface StockBatchRepository extends JpaRepository<StockBatch, Long> {
     List<StockBatch> findAllAvailableBatchesForProductUpdate(
             @Param("productId") Long productId
     );
+
+    @Query("""
+    SELECT b
+    FROM StockBatch b
+    WHERE b.product.id = :productId
+      AND b.warehouse.id = :warehouseId
+      AND b.remainingQuantity > 0
+    ORDER BY b.receivedAt ASC, b.id ASC
+    """)
+    List<StockBatch> findAvailableBatchesByProductAndWarehouse(
+            @Param("productId") Long productId,
+            @Param("warehouseId") Long warehouseId
+    );
 }

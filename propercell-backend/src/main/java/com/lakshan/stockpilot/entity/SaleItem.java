@@ -17,11 +17,15 @@ public class SaleItem {
     private Sale sale;
 
     @ManyToOne
-    @JoinColumn(name = "product_id", nullable = false)
+    @JoinColumn(name = "product_id")
     private Product product;
 
     @Column(nullable = false)
     private String productName;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "line_type", nullable = false)
+    private SaleItemType lineType = SaleItemType.PRODUCT;
 
     @Column(nullable = false)
     private Integer quantity;
@@ -32,14 +36,10 @@ public class SaleItem {
     @Column(nullable = false, precision = 19, scale = 4)
     private BigDecimal lineTotal;
 
-    @Column(nullable = false)
     private boolean priceOverridden;
 
     @Column(precision = 19, scale = 4)
     private BigDecimal suggestedUnitSellingPrice;
-
-    public SaleItem() {
-    }
 
     public Long getId() {
         return id;
@@ -71,6 +71,14 @@ public class SaleItem {
 
     public void setProductName(String productName) {
         this.productName = productName;
+    }
+
+    public SaleItemType getLineType() {
+        return lineType;
+    }
+
+    public void setLineType(SaleItemType lineType) {
+        this.lineType = lineType;
     }
 
     public Integer getQuantity() {

@@ -22,4 +22,5 @@ public final class ApiRoutes {
     public static final String DELIVERY_NOTES = API + "/delivery-notes";
     public static final String GOODS_RECEIVED_NOTES = API + "/goods-received-notes";
     public static final String SALES_SUMMARY = API + "/sales/summary";
+    public static final String REPAIR_JOBS = API + "/repair-jobs";
 }

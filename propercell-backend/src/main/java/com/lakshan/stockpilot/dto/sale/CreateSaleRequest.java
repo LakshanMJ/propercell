@@ -26,8 +26,8 @@ public class CreateSaleRequest {
     @NotNull
     private Long warehouseId;
 
-    // Optional: defaults to server's current date/time.
-    // Future dates are rejected by the service.
+    // Optional: identifies a repair job being invoiced.
+    private Long repairJobId;
 
     private LocalDateTime saleDate;
 
@@ -45,7 +45,6 @@ public class CreateSaleRequest {
     @Size(max = 1000)
     private String notes;
 
-    @NotEmpty
     @Valid
     private List<CreateSaleItemRequest> items;
 
@@ -79,6 +78,14 @@ public class CreateSaleRequest {
 
     public void setWarehouseId(Long warehouseId) {
         this.warehouseId = warehouseId;
+    }
+
+    public Long getRepairJobId() {
+        return repairJobId;
+    }
+
+    public void setRepairJobId(Long repairJobId) {
+        this.repairJobId = repairJobId;
     }
 
     public LocalDateTime getSaleDate() {

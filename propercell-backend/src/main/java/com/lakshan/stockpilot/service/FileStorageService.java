@@ -1,3 +1,4 @@
+
 package com.lakshan.stockpilot.service;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -21,6 +22,8 @@ public class FileStorageService {
             "image/webp"
     );
 
+    private static final long MAX_REPAIR_PHOTO_SIZE = 10 * 1024 * 1024;
+
     private final Path uploadDirectory;
 
     public FileStorageService(
@@ -36,6 +39,10 @@ public class FileStorageService {
             throw new RuntimeException("Could not create upload directory", e);
         }
     }
+
+    // =========================
+    // PROFILE IMAGES
+    // =========================
 
     public String storeProfileImage(MultipartFile file) {
 
@@ -55,12 +62,7 @@ public class FileStorageService {
             );
         }
 
-        String extension = switch (file.getContentType()) {
-            case "image/jpeg" -> ".jpg";
-            case "image/png" -> ".png";
-            case "image/webp" -> ".webp";
-            default -> throw new IllegalArgumentException("Unsupported image type");
-        };
+        String extension = getImageExtension(file.getContentType());
 
         String filename = UUID.randomUUID() + extension;
         Path destination = uploadDirectory.resolve(filename).normalize();
@@ -95,6 +97,7 @@ public class FileStorageService {
     }
 
     public Path getProfileImagePath(String filename) {
+
         if (!StringUtils.hasText(filename)) {
             throw new IllegalArgumentException("Profile image not found");
         }
@@ -107,6 +110,10 @@ public class FileStorageService {
 
         return file;
     }
+
+    // =========================
+    // PURCHASE ORDER PDFs
+    // =========================
 
     public String storePurchaseOrderPdf(Long purchaseOrderId, byte[] pdfBytes) {
 
@@ -150,6 +157,145 @@ public class FileStorageService {
 
         if (!file.startsWith(directory) || !Files.exists(file)) {
             throw new IllegalArgumentException("Purchase Order PDF not found");
+        }
+
+        return file;
+    }
+
+    // =========================
+    // REPAIR JOB PHOTOS
+    // =========================
+
+    public String storeRepairJobPhoto(Long repairJobId, MultipartFile file) {
+
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("Repair photo cannot be empty");
+        }
+
+        if (!ALLOWED_TYPES.contains(file.getContentType())) {
+            throw new IllegalArgumentException(
+                    "Only JPG, PNG and WEBP images are allowed"
+            );
+        }
+
+        if (file.getSize() > MAX_REPAIR_PHOTO_SIZE) {
+            throw new IllegalArgumentException(
+                    "Repair photo cannot exceed 10 MB"
+            );
+        }
+
+        String extension = getImageExtension(file.getContentType());
+
+        Path directory = uploadDirectory
+                .resolve("repair-jobs")
+                .resolve(String.valueOf(repairJobId))
+                .resolve("photos")
+                .normalize();
+
+        if (!directory.startsWith(uploadDirectory)) {
+            throw new IllegalArgumentException("Invalid file path");
+        }
+
+        try {
+            Files.createDirectories(directory);
+
+            String filename = UUID.randomUUID() + extension;
+            Path destination = directory.resolve(filename).normalize();
+
+            if (!destination.startsWith(directory)) {
+                throw new IllegalArgumentException("Invalid file path");
+            }
+
+            file.transferTo(destination);
+
+            return uploadDirectory.relativize(destination)
+                    .toString()
+                    .replace("\\", "/");
+
+        } catch (IOException e) {
+            throw new RuntimeException("Could not store repair photo", e);
+        }
+    }
+
+    public Path getRepairJobPhotoPath(String filePath) {
+        return getRepairJobFilePath(filePath, "Repair photo not found");
+    }
+
+    // =========================
+    // REPAIR JOB NOTE PDFs
+    // =========================
+
+    public String storeRepairJobNotePdf(Long repairJobId, byte[] pdfBytes) {
+
+        if (pdfBytes == null || pdfBytes.length == 0) {
+            throw new IllegalArgumentException(
+                    "Repair Job Note PDF cannot be empty"
+            );
+        }
+
+        Path directory = uploadDirectory
+                .resolve("repair-jobs")
+                .resolve(String.valueOf(repairJobId))
+                .resolve("documents")
+                .normalize();
+
+        if (!directory.startsWith(uploadDirectory)) {
+            throw new IllegalArgumentException("Invalid file path");
+        }
+
+        try {
+            Files.createDirectories(directory);
+
+            String filename = "repair-job-note.pdf";
+            Path destination = directory.resolve(filename).normalize();
+
+            if (!destination.startsWith(directory)) {
+                throw new IllegalArgumentException("Invalid file path");
+            }
+
+            Files.write(destination, pdfBytes);
+
+            return uploadDirectory.relativize(destination)
+                    .toString()
+                    .replace("\\", "/");
+
+        } catch (IOException e) {
+            throw new RuntimeException(
+                    "Could not store Repair Job Note PDF", e
+            );
+        }
+    }
+
+    public Path getRepairJobNotePdfPath(String filePath) {
+        return getRepairJobFilePath(filePath, "Repair Job Note PDF not found");
+    }
+
+    // =========================
+    // PRIVATE HELPERS
+    // =========================
+
+    private String getImageExtension(String contentType) {
+
+        return switch (contentType) {
+            case "image/jpeg" -> ".jpg";
+            case "image/png" -> ".png";
+            case "image/webp" -> ".webp";
+            default -> throw new IllegalArgumentException(
+                    "Unsupported image type"
+            );
+        };
+    }
+
+    private Path getRepairJobFilePath(String filePath, String errorMessage) {
+
+        if (!StringUtils.hasText(filePath)) {
+            throw new IllegalArgumentException(errorMessage);
+        }
+
+        Path file = uploadDirectory.resolve(filePath).normalize();
+
+        if (!file.startsWith(uploadDirectory) || !Files.isRegularFile(file)) {
+            throw new IllegalArgumentException(errorMessage);
         }
 
         return file;

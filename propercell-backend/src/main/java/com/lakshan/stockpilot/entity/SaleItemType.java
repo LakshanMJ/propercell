@@ -1,4 +1,7 @@
+
 package com.lakshan.stockpilot.entity;
 
-public class SaleItemType {
+public enum SaleItemType {
+    PRODUCT,
+    SERVICE
 }

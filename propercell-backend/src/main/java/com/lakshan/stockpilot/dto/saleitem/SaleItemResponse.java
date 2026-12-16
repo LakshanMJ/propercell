@@ -1,6 +1,7 @@
 
 package com.lakshan.stockpilot.dto.saleitem;
 
+import com.lakshan.stockpilot.entity.SaleItemType;
 import java.math.BigDecimal;
 
 public class SaleItemResponse {
@@ -8,6 +9,7 @@ public class SaleItemResponse {
     private Long id;
     private Long productId;
     private String productName;
+    private SaleItemType lineType;
     private Integer quantity;
     private BigDecimal unitSellingPrice;
     private BigDecimal suggestedUnitSellingPrice;
@@ -21,6 +23,7 @@ public class SaleItemResponse {
             Long id,
             Long productId,
             String productName,
+            SaleItemType lineType,
             Integer quantity,
             BigDecimal unitSellingPrice,
             BigDecimal suggestedUnitSellingPrice,
@@ -30,6 +33,7 @@ public class SaleItemResponse {
         this.id = id;
         this.productId = productId;
         this.productName = productName;
+        this.lineType = lineType;
         this.quantity = quantity;
         this.unitSellingPrice = unitSellingPrice;
         this.suggestedUnitSellingPrice = suggestedUnitSellingPrice;
@@ -47,6 +51,10 @@ public class SaleItemResponse {
 
     public String getProductName() {
         return productName;
+    }
+
+    public SaleItemType getLineType() {
+        return lineType;
     }
 
     public Integer getQuantity() {

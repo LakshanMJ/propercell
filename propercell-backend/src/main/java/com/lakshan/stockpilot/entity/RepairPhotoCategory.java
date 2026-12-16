@@ -1,4 +1,7 @@
+
 package com.lakshan.stockpilot.entity;
 
-public class RepairPhotoCategory {
+public enum RepairPhotoCategory {
+    INITIAL_INSPECTION,
+    REPAIR_PROGRESS
 }
