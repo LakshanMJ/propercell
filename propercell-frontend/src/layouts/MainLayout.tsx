@@ -22,6 +22,7 @@ import {
   IconFileInvoice,
   IconTruckDelivery,
   IconClipboardCheck,
+  IconTool
 } from '@tabler/icons-react';
 
 import { Link, Outlet, useLocation } from 'react-router-dom';
@@ -37,6 +38,7 @@ import darkLogo from '../assets/logo_black.png';
 const data = [
   { link: '/dashboard', label: 'Dashboard', icon: IconLayoutDashboard },
   { link: '/sales', label: 'Sales', icon: IconShoppingCart },
+  { link: '/repair-jobs', label: 'Repair Jobs', icon: IconTool },
   { link: '/products', label: 'Products', icon: IconPackage },
   { link: '/warehouses', label: 'Warehouses', icon: IconBuildingWarehouse },
   { link: '/suppliers', label: 'Suppliers', icon: IconTruck },
@@ -77,6 +79,7 @@ export default function MainLayout() {
     '/stock-movements': ['ADMIN', 'BRANCH_MANAGER'],
     '/users': ['ADMIN', 'BRANCH_MANAGER'],
     '/roles': ['ADMIN'],
+    '/repair-jobs': ['ADMIN', 'BRANCH_MANAGER', 'TECHNICIAN'],
     // '/settings': ['ADMIN'],
   };
 

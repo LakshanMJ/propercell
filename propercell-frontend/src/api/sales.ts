@@ -104,6 +104,7 @@ export interface CreateSaleRequest {
     customerPhone?: string;
     customerEmail?: string;
     warehouseId: number;
+    repairJobId?: number;
     saleDate?: string;
     discount: number;
     paymentMethod: PaymentMethod;

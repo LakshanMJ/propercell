@@ -23,6 +23,7 @@ import Suppliers from './pages/Suppliers';
 import PurchaseOrders from './pages/PurchaseOrders';
 import DeliveryNotes from './pages/DeliveryNotes';
 import GoodsReceivedNotes from './pages/GoodsReceivedNotes';
+import RepairJobs from './pages/RepairJobs';
 
 function Dashboard() {
   return (
@@ -47,6 +48,7 @@ export default function App() {
             <Route index element={<Navigate to="/dashboard" replace />} />
             <Route path="dashboard" element={<Dashboard />} />
             <Route path="sales" element={<Sales />} />
+            <Route path="repair-jobs" element={<RepairJobs />} />
             <Route path="products" element={<Products />} />
             <Route path="warehouses" element={<Warehouses />} />
             <Route path="suppliers" element={<Suppliers />} />
