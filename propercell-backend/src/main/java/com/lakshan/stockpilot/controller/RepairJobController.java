@@ -109,7 +109,6 @@ public class RepairJobController {
         return repairJobService.reopenRepairJob(jobId);
     }
 
-    // UPLOAD REPAIR JOB PHOTO
     @PostMapping(
             value = "/{jobId}/photos",
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE
@@ -118,8 +117,8 @@ public class RepairJobController {
     public RepairJobResponse uploadRepairJobPhoto(
             @PathVariable Long jobId,
             @RequestPart("file") MultipartFile file,
-            @RequestPart("category") RepairPhotoCategory category,
-            @RequestPart(value = "caption", required = false) String caption
+            @RequestParam("category") RepairPhotoCategory category,
+            @RequestParam(value = "caption", required = false) String caption
     ) {
         return repairJobService.uploadRepairJobPhoto(
                 jobId,
