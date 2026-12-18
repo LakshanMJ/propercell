@@ -132,14 +132,14 @@ export default function MainLayout() {
           >
             {/* {!collapsed && (
               <Text fw={700} size="xl" c="blue" style={{ whiteSpace: 'nowrap' }}>
-                StockPilot
+                ProperCell
               </Text>
             )} */}
 
             {/* {!collapsed && (
               <Image
                 src={logo}
-                alt="StockPilot"
+                alt="ProperCell"
                 h={36}
                 w="auto"
                 fit="contain"
@@ -149,7 +149,7 @@ export default function MainLayout() {
             {!collapsed && (
               <Image
                 src={currentLogo}
-                alt="StockPilot"
+                alt="ProperCell"
                 h={36}
                 w="auto"
                 fit="contain"

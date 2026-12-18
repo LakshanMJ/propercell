@@ -250,7 +250,7 @@ export default function UserFormModal({
                 <Text size="sm" c="dimmed">
                     {isEditing
                         ? 'Update user account information.'
-                        : 'Create a new StockPilot user account.'}
+                        : 'Create a new user account.'}
                 </Text>
 
                 <Divider />
