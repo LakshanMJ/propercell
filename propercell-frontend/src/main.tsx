@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { MantineProvider } from '@mantine/core';
 import { theme } from './theme/theme';
 import { AuthProvider } from './auth/AuthContext';
+import { Analytics } from "@vercel/analytics/react";
 
 import '@mantine/core/styles.css';
 import './index.css';
@@ -14,6 +15,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <MantineProvider theme={theme}>
       <AuthProvider>
         <App />
+        <Analytics />
       </AuthProvider>
 
     </MantineProvider>
