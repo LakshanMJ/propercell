@@ -55,7 +55,7 @@ public class SecurityConfig {
         configuration.setAllowedOrigins(
                 List.of(
                         "http://localhost:5173",
-                        "https://propercell.vercel.app"
+                        "https://propercell2.vercel.app"
                 )
         );
 
